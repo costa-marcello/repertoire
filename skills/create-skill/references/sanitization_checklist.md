@@ -174,7 +174,7 @@ For each match:
 
 1. Re-run every scan. The only matches left should be ones you decided to keep, each with a reason.
 2. Read the whole skill once, and check that the examples still make sense together.
-3. Run create-skill's step 6 again (validation, at most 2 passes, as step 7 says), because the edits can break references or examples.
+3. Run Layer 1 of create-skill's step 6 again, because the edits can break references or examples. The eval runs and the reviews come after it.
 4. Ask someone unfamiliar with the original project to read the skill.
 
 ## Common pitfalls
@@ -197,5 +197,5 @@ For each match:
 - [ ] No other-language content, unless intended
 - [ ] No internal API, host, or service references
 - [ ] All examples are generic and understandable without the source project
-- [ ] Step 6 validation passes again after the changes
+- [ ] Layer 1 of step 6 passes again after the changes
 - [ ] Someone unfamiliar with the original project can follow the skill

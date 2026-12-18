@@ -56,6 +56,7 @@ For each eval case or concrete request, ask two questions: how would Claude do t
 **When to bundle a script**
 - The eval transcripts show the agent writing the same code in every run. For example, all three baseline runs wrote a CSV-sniffing helper. Write it once.
 - The operation is fragile or has to be identical on every run: file-format edits, migrations, validation.
+- A rule must hold every time (no change without a backup or an approval). The script checks it and refuses; `runbook_skills.md` splits the work between scripts and Claude.
 - Running the computation is cheaper than describing it.
 
 **When not to.** Skip a script for a one-line command that Claude writes correctly anyway.
@@ -72,9 +73,11 @@ For each eval case or concrete request, ask two questions: how would Claude do t
 - **Constants.** Comment each constant with the reason for its value.
 - **Output encoding.** Use plain ASCII tags such as `[OK]` and `[FAIL]`, and write UTF-8 to stdout. Emoji crash under the Windows cp1252 console encoding when output is piped.
 - **Invocation.** Write commands with `python`; use `python3` only where `python` is not on the path (on Windows `python3` is often the Microsoft Store stub). In Claude Code and Cowork, reference scripts through `${CLAUDE_SKILL_DIR}/scripts/`, behind the [skill-folder block](#skill-folder-fallback); `frontmatter_reference.md` covers the variants. Inside a script, find bundled files from `Path(__file__).resolve().parent`.
-- **Output.** Write results to files and print their paths; never open a window, browser, or viewer. Cowork has no display, and the user collects files from the outputs folder (M11).
+- **Output.** Write results to files and print their paths; never open a window, browser, or viewer. Cowork gives scripts no display, and the user collects files from the outputs folder (M11).
 - **Network.** Disclose any network use, and its purpose, in SKILL.md (M10).
 - **Local services.** A script that needs a local stdio MCP server or a `localhost` service states a fallback in SKILL.md, because a cloud Cowork session with no linked computer cannot reach them (M11).
+
+**Paths in another project.** When SKILL.md names a file that belongs to the project the skill works on, put a placeholder for that project first: `<checkout>/scripts/build.py`. A bare `scripts/build.py` means the skill's own file, so quick_validate reports it as missing (M5).
 
 ## references/
 
@@ -133,4 +136,4 @@ Use `${CLAUDE_SKILL_DIR}` unless it is blank, unexpanded, or a bundled file is m
 ## Versioning
 
 - **No history in SKILL.md.** Do not add a version-history section or version numbers to the body. History lives in git, in the repository CHANGELOG, and in plugin or marketplace manifests (`marketplace_update.md`).
-- **Pinned dependencies.** Pin a dependency version only when the skill needs it, and add a note: "Requires pypdf 4.x (verify against the official docs)". A bare pinned version reads as time-sensitive content (m3).
+- **Pinned dependencies.** m3 in `authoring_rules.md` covers package and model versions.

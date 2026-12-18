@@ -1,78 +1,50 @@
 # Open Source Project README Template
 
-Use this template for projects intended for public use and contribution.
+Delete every section with nothing real to say. Add Features, Roadmap, or Acknowledgments only
+when the user supplies the content. Keep a badge only when its source exists: a license file
+GitHub detects in a public repository, a CI workflow file, a published package.
 
 ---
 
 # [Project Name]
 
-[One-line description of what this project does]
+[What it does and why someone would use it, in one or two sentences]
 
-[Keep a badge only when its source exists: a LICENSE file, a CI workflow, a published package]
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Build Status](https://img.shields.io/github/actions/workflow/status/[user]/[repo]/ci.yml)](https://github.com/[user]/[repo]/actions)
+[![License](https://img.shields.io/github/license/[user]/[repo])](LICENSE)
+[![Build Status](https://img.shields.io/github/actions/workflow/status/[user]/[repo]/[workflow-file])](https://github.com/[user]/[repo]/actions)
 [![npm version](https://img.shields.io/npm/v/[package-name])](https://www.npmjs.com/package/[package-name])
 
-## About
+## Requirements
 
-[2-3 sentences explaining what problem this solves and why someone would use it. Include what makes it different from alternatives if relevant.]
-
-## Features
-
-- [Key feature 1]
-- [Key feature 2]
-- [Key feature 3]
+- [Runtime and version from the manifest]
+- [System dependency, if any]
 
 ## Installation
 
 ```bash
-[package manager install command]
+[Install command whose package name you checked, or the from-source steps]
 ```
-
-### Requirements
-
-- [Runtime requirement, e.g., Node.js >= 18]
-- [Other dependencies if any]
 
 ## Usage
 
 ```[language]
-[Minimal working example showing the most common use case]
+[Smallest example of the most common use, run by you, with its real output]
 ```
 
-### More Examples
+[Options or a second example, if the first leaves a common need unanswered]
 
-[Link to examples folder or additional code samples]
+## Limitations
 
-## Documentation
+[What it does not handle that a reader would assume it does]
 
-[Link to full docs if they exist separately, or expand this section]
+## Help and Maintainers
+
+[Where to ask questions or report a bug, and who maintains it]
 
 ## Contributing
 
-[Whether contributions are welcome and where to start. Link `CONTRIBUTING.md` only if the project has one.]
-
-### Development Setup
-
-```bash
-[Commands to clone and set up for development]
-```
-
-### Running Tests
-
-```bash
-[Test command]
-```
-
-## Roadmap
-
-- [ ] [Planned feature 1]
-- [ ] [Planned feature 2]
-
-## Acknowledgments
-
-- [Credit to inspirations, contributors, or dependencies worth highlighting]
+[Whether contributions are welcome. Link `CONTRIBUTING.md` only if it exists; otherwise give the setup and test commands.]
 
 ## License
 
-[Project name] is licensed under the [License name] license. [Link the `LICENSE` file here only if the project has one.]
+[License name from the manifest or license file. Link the file only if it exists.]

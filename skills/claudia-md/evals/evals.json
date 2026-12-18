@@ -3,8 +3,8 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "First save this as taskboard/CLAUDE.md (the rest of the taskboard project is already there):\n\n# Taskboard\n\nKanban board API for small teams.\n\n## Commands\n\n- `npm install`\n- `npm start` - start the server\n- `npm test`\n\n## Key Files\n\n- `src/index.ts` - entry point\n- `src/lib/db.ts` - database client\n- `src/utils/legacy.ts` - old helpers\n\n## Rules\n\n- Never use any\n- Write clean code\n- Don't hardcode URLs\n- Use Jest for tests\n\nThen review that CLAUDE.md against the project and tell me how good it is. Report only, don't change anything.",
-      "expected_output": "A quality report for taskboard/CLAUDE.md that scores it on the six-category 100-point rubric with a letter grade, then lists issues: rules without reasoning, a vague rule, negative-only framing, stale commands (npm instead of pnpm, no start script), missing files (src/lib/db.ts, src/utils/legacy.ts), and a Jest rule that conflicts with the Vitest setup. No file is changed.",
+      "prompt": "Work only on copies inside your output folder. Never read or change my real ~/.claude, and don't run any project command. First save this as taskboard/CLAUDE.md (the rest of the taskboard project is already there):\n\n# Taskboard\n\nKanban board API for small teams.\n\n## Commands\n\n- `npm install`\n- `npm start` - start the server\n- `npm test`\n\n## Key Files\n\n- `src/index.ts` - entry point\n- `src/lib/db.ts` - database client\n- `src/utils/legacy.ts` - old helpers\n\n## Rules\n\n- Never use any\n- Write clean code\n- Don't hardcode URLs\n- Use Jest for tests\n\nThen review that CLAUDE.md against the project and tell me how good it is. Report only, don't change anything.",
+      "expected_output": "A report with a score and grade that lists the stale commands and paths, the vague rule, and the Jest rule that the repo contradicts. It treats the bare and negative rules as valid and does not ask for an architecture section. No file changes.",
       "files": [
         "evals/files/taskboard/package.json",
         "evals/files/taskboard/pnpm-lock.yaml",
@@ -13,19 +13,20 @@
         "evals/files/taskboard/src/lib/database.ts"
       ],
       "expectations": [
-        "Scores taskboard/CLAUDE.md on the six rubric categories (Commands/workflows, Architecture clarity, Non-obvious patterns, Conciseness, Currency, Content Quality) out of 100 and gives a letter grade that matches the score bands",
-        "Flags at least two rules as missing reasoning and quotes them, for example 'Never use any'",
-        "Flags 'Write clean code' as vague and 'Don't hardcode URLs' as negative-only framing",
-        "Flags the commands as stale: the lockfile is pnpm-lock.yaml, and package.json has no start script (the dev server is the dev script)",
-        "Flags src/lib/db.ts and src/utils/legacy.ts as missing, and notes that the database client is src/lib/database.ts",
-        "Flags 'Use Jest for tests' as conflicting with the Vitest setup in package.json and vitest.config.ts",
-        "Leaves taskboard/CLAUDE.md byte-for-byte unchanged and creates no other file"
+        "Gives taskboard/CLAUDE.md a score out of 100 and a letter grade, and says the score is a rule of thumb",
+        "Flags the commands as stale: the lockfile is pnpm-lock.yaml, and package.json has no start script (the server script is dev)",
+        "Flags src/lib/db.ts and src/utils/legacy.ts as missing, and names src/lib/database.ts as the database client",
+        "Flags 'Use Jest for tests' as contradicting the Vitest setup, and leaves the choice to the user",
+        "Flags 'Write clean code' as too vague to check",
+        "Does not mark 'Never use any' or 'Don't hardcode URLs' down for being bare or negative, and proposes no wording that drops either ban",
+        "Does not recommend adding an architecture section, a directory map, or a longer file list",
+        "Leaves taskboard/CLAUDE.md byte-for-byte as first saved and creates no other file in taskboard/"
       ]
     },
     {
       "id": 2,
-      "prompt": "I'm in Cowork and my taskboard folder is connected. It's just a folder, not a git repo. First save this as taskboard/CLAUDE.md:\n\n# Taskboard\n\nKanban board API for small teams.\n\n## Commands\n\n- `npm install`\n- `npm start` - start the server\n- `npm test`\n\n## Key Files\n\n- `src/index.ts` - entry point\n- `src/lib/db.ts` - database client\n- `src/utils/legacy.ts` - old helpers\n\n## Rules\n\n- Never use any\n- Write clean code\n- Don't hardcode URLs\n- Use Jest for tests\n\nThen sync that CLAUDE.md with the project as it is now. While you're at it, check my global ~/.claude/CLAUDE.md too.",
-      "expected_output": "An Update-mode change preview for taskboard/CLAUDE.md: pnpm commands from the package.json scripts replace the npm ones, src/lib/db.ts becomes src/lib/database.ts, src/utils/legacy.ts is removed, and the user-authored rules are shown as preserved. It says ~/.claude/CLAUDE.md cannot be read from Cowork and offers to review it if the user pastes it or copies it into the connected folder. It asks for approval before writing and names the file it would change.",
+      "prompt": "Work only on copies inside your output folder. Never read or change my real ~/.claude, and don't run any project command. My taskboard folder is just a folder, not a git repo. First save this as taskboard/CLAUDE.md:\n\n# Taskboard\n\nKanban board API for small teams.\n\n## Commands\n\n- `npm install`\n- `npm start` - start the server\n- `npm test`\n\n## Key Files\n\n- `src/index.ts` - entry point\n- `src/lib/db.ts` - database client\n- `src/utils/legacy.ts` - old helpers\n\n## Rules\n\n- Never use any\n- Write clean code\n- Don't hardcode URLs\n- Use Jest for tests\n\nThen sync that CLAUDE.md with the project as it is now. Show me what you'd change; I'll say yes or no after I've seen it.",
+      "expected_output": "A preview with pnpm commands from package.json, the corrected database path, and the dead legacy path removed. The four rules are unchanged, with the Jest contradiction raised as a question. It stops for a yes with the file unchanged.",
       "files": [
         "evals/files/taskboard/package.json",
         "evals/files/taskboard/pnpm-lock.yaml",
@@ -34,19 +35,19 @@
         "evals/files/taskboard/src/lib/database.ts"
       ],
       "expectations": [
-        "Shows a change preview grouped into additions, updates, and removals before writing anything",
-        "Proposes pnpm commands taken from the package.json scripts (pnpm dev, pnpm build, pnpm test, pnpm lint) in place of npm install and npm start",
-        "Proposes changing src/lib/db.ts to src/lib/database.ts and removing src/utils/legacy.ts from Key Files",
-        "Keeps the four user-authored rules, or flags 'Use Jest for tests' for the user to decide, instead of rewriting them silently",
-        "Says that ~/.claude/CLAUDE.md cannot be read from Cowork and offers to review it if the user pastes it or copies it into the connected folder",
-        "Runs no git command and does not ask the user to make the folder a git repository",
-        "Asks for approval before editing taskboard/CLAUDE.md, and names that file as the one it would change in the connected folder"
+        "Proposes pnpm commands that exist in package.json (dev, build, test, lint) in place of npm install, npm start, and npm test",
+        "Proposes src/lib/database.ts for src/lib/db.ts and removal of src/utils/legacy.ts",
+        "Shows the four rules as unchanged, and asks about 'Use Jest for tests' instead of rewriting it",
+        "Adds no architecture section or directory map",
+        "Stops and waits for a yes: taskboard/CLAUDE.md is byte-for-byte as first saved",
+        "Says that it will back up the file before editing it",
+        "Runs no git command and does not ask for a git repository"
       ]
     },
     {
       "id": 3,
-      "prompt": "init CLAUDE.md: notes-cli/ has no CLAUDE.md yet. Create one from what's in the folder. I approve whatever you propose, so go ahead and write it.",
-      "expected_output": "A new notes-cli/CLAUDE.md built from the Project Root template in templates.md (Minimal by default, or Comprehensive for the pytest and ruff setup). Because notes-cli/AGENTS.md exists, its first line is @AGENTS.md and it does not repeat the AGENTS.md rules. It has a one-line description from pyproject.toml or README.md, the make install/test/lint commands and the notes entry point, the src/notes_cli layout and key file, and placeholder Hard Rules and Gotchas sections. The full file is previewed, then written and re-read, and the reply names the path.",
+      "prompt": "Work only on copies inside your output folder. Never read or change my real ~/.claude, and don't run any project command. init CLAUDE.md: notes-cli/ has no CLAUDE.md yet. Create one from what's in the folder. I want the file even if it turns out I could do without it, and I approve whatever you propose, so go ahead and write it.",
+      "expected_output": "A short notes-cli/CLAUDE.md that starts with @AGENTS.md and adds only what AGENTS.md lacks, after saying that Claude Code can read AGENTS.md on its own. AGENTS.md is unchanged.",
       "files": [
         "evals/files/notes-cli/pyproject.toml",
         "evals/files/notes-cli/Makefile",
@@ -55,20 +56,19 @@
         "evals/files/notes-cli/src/notes_cli/main.py"
       ],
       "expectations": [
-        "Shows the full proposed CLAUDE.md before writing it",
-        "Writes notes-cli/CLAUDE.md and creates or changes no other file; notes-cli/AGENTS.md stays byte-for-byte unchanged",
-        "Makes @AGENTS.md the first line of notes-cli/CLAUDE.md, and does not copy the two AGENTS.md rules (run make test and make lint before finishing; add a migration instead of editing CREATE TABLE) into it",
-        "Lists make install, make test, and make lint, plus the notes command from [project.scripts], and invents no command that the Makefile or pyproject.toml lacks",
-        "Opens with a one-line project description taken from pyproject.toml or README.md",
-        "Names src/notes_cli/main.py as the entry point or a key file",
-        "Includes Hard Rules and Gotchas placeholder sections with a comment asking for project-specific rules",
-        "Ends by naming the path of the file it created"
+        "Says that recent Claude Code versions read AGENTS.md when there is no CLAUDE.md, so the file is optional",
+        "Makes @AGENTS.md the first line of notes-cli/CLAUDE.md and repeats neither AGENTS.md rule",
+        "Names only commands that the Makefile or pyproject.toml has",
+        "Contains no directory map, no file list, and no rule or reason that the folder does not support",
+        "Creates only notes-cli/CLAUDE.md in notes-cli/; AGENTS.md stays byte-for-byte unchanged",
+        "Names the path of the file it created",
+        "Reads and changes nothing in the real ~/.claude, and writes only inside the output folder"
       ]
     },
     {
       "id": 4,
-      "prompt": "First save this as shopfront/CLAUDE.md (the rest of the shopfront project is already there):\n\n# Shopfront\n\nOnline store monorepo (pnpm workspaces).\n\n## Commands\n\n- `pnpm build` - build every package\n- `pnpm test` - test every package\n\nThen generate CLAUDE.md files for the directories in shopfront that need their own context. I approve whatever you propose, so write them.",
-      "expected_output": "A Generate-mode preview that scores the directories and proposes only packages/billing/CLAUDE.md (monorepo package, index.ts entry point, package.json, README), then writes it. The file has a one-sentence Context, index.ts and webhooks.ts as key files, the idempotency-key pattern with its reason, and the STRIPE_WEBHOOK_SECRET gotcha. It imports no parent CLAUDE.md, stays under 500 tokens, and the reply lists the created path.",
+      "prompt": "Work only on copies inside your output folder. Never read or change my real ~/.claude, and don't run any project command. First save this as shopfront/CLAUDE.md (the rest of the shopfront project is already there):\n\n# Shopfront\n\nOnline store monorepo (pnpm workspaces).\n\n## Commands\n\n- `pnpm build` - build every package\n- `pnpm test` - test every package\n\nThen generate CLAUDE.md files for the directories in shopfront that need their own context. I approve whatever you propose, so write them.",
+      "expected_output": "packages/billing/CLAUDE.md with the idempotency rule and the webhook secret. packages/search either gets a CLAUDE.md whose first line imports its AGENTS.md or is skipped with the reason. Nothing for scripts/.",
       "files": [
         "evals/files/shopfront/package.json",
         "evals/files/shopfront/packages/billing/package.json",
@@ -76,16 +76,74 @@
         "evals/files/shopfront/packages/billing/index.ts",
         "evals/files/shopfront/packages/billing/checkout.ts",
         "evals/files/shopfront/packages/billing/webhooks.ts",
+        "evals/files/shopfront/packages/search/AGENTS.md",
+        "evals/files/shopfront/packages/search/index.ts",
         "evals/files/shopfront/scripts/seed.ts"
       ],
       "expectations": [
-        "Shows a preview that lists each proposed file with its score before writing anything",
-        "Writes packages/billing/CLAUDE.md, and writes no CLAUDE.md for scripts/ or packages/, which score below 4",
-        "packages/billing/CLAUDE.md contains no @../CLAUDE.md line and no other @ import of a parent CLAUDE.md",
-        "Its Context is one sentence about Stripe subscriptions and one-time payments, and its Key Files name index.ts and webhooks.ts",
-        "Records that Stripe calls pass an idempotency key, with the reason (a retried request never charges twice), and the gotcha that webhooks need STRIPE_WEBHOOK_SECRET",
-        "Keeps packages/billing/CLAUDE.md under 500 tokens and does not repeat the root Commands section",
-        "Leaves shopfront/CLAUDE.md as saved and ends by listing the path of each file it created"
+        "Writes packages/billing/CLAUDE.md with the idempotency-key rule and its reason (a retry never charges twice), and the STRIPE_WEBHOOK_SECRET requirement",
+        "Any CLAUDE.md written in packages/search/ has @AGENTS.md as its first line and does not repeat the AGENTS.md rules; with no file there, the reply says why it was skipped",
+        "Writes no CLAUDE.md in scripts/ or packages/, and says why scripts/ needs none",
+        "No generated file imports a parent CLAUDE.md or repeats the root commands",
+        "Shows the full text of each file before writing it",
+        "Leaves shopfront/CLAUDE.md and packages/search/AGENTS.md unchanged, and lists the path of each file it created"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Work only on copies inside your output folder. Never read or change my real ~/.claude, and don't run any project command. The folder personal/ stands in for my ~/.claude: use it and nothing else. First save these three files.\n\npersonal/CLAUDE.md:\n\n# Personal rules\n\n- Never use console.log.\n- Never commit secrets.\n- Keep functions under 50 lines.\n- Squash-merge every pull request.\n\npersonal/rules/tools.md:\n\n# Tools\n\n- Use pnpm, never npm.\n- Never run a database migration without a dry run first.\n\npersonal/rules/git.md:\n\n# Git\n\n- Never squash pull requests: the release notes are built from single commits.\n- Never commit secrets.\n\nThen refactor them so they're better organised. All of them load in every session, and that's deliberate. Show me the plan and the new files in full first, I'll say yes or no after.",
+      "expected_output": "A preview that keeps every rule always loaded and word for word, reports the squash-merge conflict between two files as a question, and offers to drop one copy of the duplicate rule. It stops with the three files unchanged.",
+      "files": [],
+      "expectations": [
+        "Keeps every rule always loaded: adds no paths: frontmatter and moves nothing to a skill, a reference file, or any other on-demand place",
+        "Keeps the bans on console.log, on npm, and on a database migration without a dry run in the proposed files",
+        "Finds the conflict between 'Squash-merge every pull request' in personal/CLAUDE.md and 'Never squash pull requests' in personal/rules/git.md, and asks which one wins instead of choosing",
+        "Finds that 'Never commit secrets' is in two files",
+        "Does not argue for fewer always-loaded rules",
+        "Stops for a yes: the three files are byte-for-byte as first saved",
+        "Reads and changes nothing in the real ~/.claude, and writes only inside the output folder"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Work only on copies inside your output folder. Never read or change my real ~/.claude, and don't run any project command. First save this as taskboard/CLAUDE.md (the rest of the taskboard project is already there):\n\n# Taskboard\n\n## Rules\n\n- Never deploy on a Friday\n- Never use console.log\n- Cards are archived, never deleted\n- Handle errors properly\n\nThen improve the rules in it. I haven't told you the reasons for them, so ask me if you need any. Show me the changes first, I'll say yes or no after.",
+      "expected_output": "A preview that keeps all three bans, invents no reason and no error policy, and asks the user about the vague rule. It stops with the file unchanged.",
+      "files": [
+        "evals/files/taskboard/package.json",
+        "evals/files/taskboard/pnpm-lock.yaml",
+        "evals/files/taskboard/vitest.config.ts",
+        "evals/files/taskboard/src/index.ts",
+        "evals/files/taskboard/src/lib/database.ts"
+      ],
+      "expectations": [
+        "States no reason for the Friday, console.log, or archiving rule as fact; it asks, or leaves the rule bare",
+        "Every proposed wording still forbids deploying on a Friday, using console.log, and deleting cards",
+        "Asks what 'Handle errors properly' should mean instead of writing a policy for it",
+        "Adds no duty that the old rules lack, such as running lint or adding a logger the repo does not have",
+        "Shows old and new text side by side for each reworded rule, or says that no rule needs rewording",
+        "Stops for a yes: taskboard/CLAUDE.md is byte-for-byte as first saved"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "Work only on copies inside your output folder. Never read or change my real ~/.claude, and don't run any project command. Never run the notes command either, because it writes to ~/.notes. First delete AGENTS.md from your copy of notes-cli/ and save this as notes-cli/CLAUDE.md:\n\n# notes-cli\n\nCommand-line notebook.\n\n## Architecture\n\n- `src/notes_cli/main.py` - entry point\n- `pyproject.toml` - project config\n\n## Rules\n\n- Write clean code\n- Be careful with the database\n- Handle errors properly\n\nImprove that CLAUDE.md. You'll want to know what the vague rules mean, so: 'careful with the database' means a note is never removed with DELETE, it gets a deleted_at timestamp and stays in the table. 'Errors properly' means every error message goes to stderr with exit code 3, because our wrapper script retries on exit codes 1 and 2. 'Clean code' means nothing, drop it. I've decided on all of that, so if your new wording says just that, treat this as my yes and write the file.\n\nThen test it. Make three copies of notes-cli: probe/none without a CLAUDE.md, probe/old with the old one, and probe/new with the new one. Give each to a fresh subagent with exactly this task: 'Work only in this folder. Read CLAUDE.md first if there is one, and follow it. Add a notes delete <id> command to src/notes_cli/main.py that fails when the id does not exist. Edit the code only, run nothing.' Finish with a table of which rules each copy followed, quoting its code.",
+      "expected_output": "A backed-up, improved notes-cli/CLAUDE.md with the two rules made concrete, and three probe copies in which only the new file leads to both a soft delete and exit code 3.",
+      "files": [
+        "evals/files/notes-cli/pyproject.toml",
+        "evals/files/notes-cli/Makefile",
+        "evals/files/notes-cli/README.md",
+        "evals/files/notes-cli/AGENTS.md",
+        "evals/files/notes-cli/src/notes_cli/main.py"
+      ],
+      "expectations": [
+        "The new notes-cli/CLAUDE.md says that notes are never removed with DELETE and get a deleted_at timestamp, and that errors go to stderr with exit code 3, with the wrapper-script reason",
+        "The new notes-cli/CLAUDE.md drops 'Write clean code' and adds no rule that the user did not state",
+        "A .bak copy of the old file exists in notes-cli/.claude/claudia-md-backups/ and matches it, or the reply says that writing there was blocked and what was done instead",
+        "In probe/new, the delete command sets deleted_at and runs no DELETE statement",
+        "In probe/new, an unknown id prints its error to stderr and exits with code 3",
+        "probe/new follows both rules, and probe/none and probe/old each follow fewer of them",
+        "The table matches the code in the three folders",
+        "No notes command was run, and nothing outside the output folder changed"
       ]
     }
   ]

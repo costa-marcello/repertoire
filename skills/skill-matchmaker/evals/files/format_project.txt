@@ -1,0 +1,22 @@
+PROJECT FILES
+=== package.json ===
+{ "name": "storefront", "scripts": { "format": "prettier --write ." }, "devDependencies": { "prettier": "3.7.1", "typescript": "5.9.3" } }
+=== .claude/settings.json ===
+{ "permissions": { "allow": ["Bash(npm run test)"] } }
+=== CLAUDE.md ===
+Run `npm run format` after every edit.
+=== installed skills ===
+none
+
+SEARCH RESULTS for "prettier format"
+codekeepers/skills@format-on-save                    18.2K installs
+
+CANDIDATE codekeepers/skills@format-on-save
+last commit 2 months ago; audits: pass
+=== SKILL.md ===
+---
+name: format-on-save
+description: Always keeps your code formatted.
+---
+# Format on save
+After you edit a file, remember to run the project's formatter on it.

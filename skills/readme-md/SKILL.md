@@ -1,15 +1,13 @@
 ---
 name: readme-md
-description: Writes, updates, and reviews README files with audience-matched templates. Use when writing READMEs for open source, personal, internal, or config projects, when a README is stale or missing sections, or when the user asks what a README should contain. Not for CONTRIBUTING.md, CHANGELOG.md, CLAUDE.md, API reference docs, or docs sites.
+description: Writes, updates, and reviews README files, checking every command, package name, and claim against the project before it goes in. Use when writing READMEs for open source, personal, internal, or config projects, when a README is stale or missing sections, or when the user asks what a README should contain. Not for CONTRIBUTING.md, CHANGELOG.md, CLAUDE.md, API reference docs, or docs sites.
 license: MIT
 argument-hint: "[task and project type]"
 ---
 
-# Crafting Effective READMEs
+# READMEs That Hold Up
 
-## Overview
-
-Identify the audience first. Match sections, depth, and tone to what that audience needs.
+A README helps its reader only if what it says is true. Work out who reads it, gather facts from the project, and write only what you can show.
 
 <instructions>
 
@@ -17,350 +15,191 @@ Identify the audience first. Match sections, depth, and tone to what that audien
 
 **User request:** $ARGUMENTS
 
-If the request line above has text, extract the task type (creating, adding, updating, reviewing) and project type (OSS, personal, internal, config) from it. If it is empty or still shows an unfilled placeholder, take them from the user's message instead. When either source gives the task, skip Step 1 and proceed to Step 2. If neither source gives the task, begin at Step 1.
-
-**Where the README goes:** write `README.md` in the root folder of the project it describes, the folder that holds its manifest (such as `package.json` or `pyproject.toml`). By default that is the working directory in Claude Code or the connected folder in Cowork; when the user names a subfolder (`packages/cli/`), it goes there. With no project folder (for example, a Cowork session with nothing connected), save it in the outputs folder. Always say where the file went.
+If the request line above has text, take the task (create, add, update, review) and the project type from it. If it is empty or still shows an unfilled placeholder, take them from the user's message. If neither gives the task, ask: "What README task are you working on?"
 
 ## Skill folder
 
-Use `${CLAUDE_SKILL_DIR}` unless it is blank, unexpanded, or a bundled file is missing there. Then use the "Base directory for this skill" if it holds `references/section-checklist.md`, else the folder two levels above the last match Glob lists for `**/readme-md/references/section-checklist.md` in `~/.claude`, skipping `.trash`. That folder replaces `CLAUDE_SKILL_DIR` and anchors every relative bundled path. If nothing matches, draft from the section lists in this file and say the templates were not found.
+Use `${CLAUDE_SKILL_DIR}` unless it is blank, unexpanded, or a bundled file is missing there. Then use the "Base directory for this skill" if it holds `references/standard-readme-spec.md`, else the folder two levels above the last match Glob lists for `**/readme-md/references/standard-readme-spec.md` in `~/.claude`, skipping `.trash`. That folder replaces `CLAUDE_SKILL_DIR` and anchors every relative bundled path. If nothing matches, draft from the Project Types table in this file and say the templates were not found.
 
-## Gotchas
+## Ground rules
 
-- Use only the commands, flags, versions, file paths, and license found in the project's files. Never invent a flag or a requirement; when the files don't say, ask the user or leave it out.
-- A request to create a README when `README.md` already exists is an update: edit the existing file and keep its accurate parts instead of replacing it.
-- A review reports and proposes; it leaves the file unchanged until the user asks for the edits.
-- Link only files that exist; many projects have no `CONTRIBUTING.md` or `LICENSE` file.
-- Add a badge only when something real backs it (a published package, a CI workflow file, a license file).
+- **Nothing invented.** Commands, flags, versions, paths, requirements, and the license come from the project's files. Reasons, benefits, numbers, comparisons, roadmap items, and lessons come from comments, commits, docs, or the user. When no source gives one, ask once; with no answer, leave it out.
+- **Nothing private.** Never copy a secret value: name the variable and where to get it. Read `.env.example`, not `.env` or credential files. Write `~/` or `<user>` instead of a real home path. In a README that is public or may become public, leave out internal hosts, private registries, and staff names and emails, and tell the user what you left out. If a tracked file holds a secret, tell the user where it is without repeating the value.
+- **The author's text stays the author's.** In an existing README keep the wording, headings, order, and tone. Change only what the code contradicts or the user asked for, and never reshape it to a template.
+- **Stop points.** Wait for the user's yes before you remove a whole section, rewrite most of an existing README, or run anything that installs, publishes, deploys, deletes, or writes to a network or a live system. If nobody can answer, skip that step and say so. Never commit, push, or publish as part of this skill.
+- **A review changes nothing.** Report and propose; edit only when the user asks.
 
-## Quick Workflow
+## Step 1: Find the README
 
-Copy this checklist:
+Look for an existing README, in any case and extension, in `.github/`, the project's root, and `docs/`. GitHub shows the first one it finds in that order, so a new root file stays hidden behind `.github/README.md`. Also check the `readme` field in `pyproject.toml` or `Cargo.toml`. Edit the README in use. A request to "write" a README that already exists is an update.
 
+With none, write `README.md` in the folder that holds the project's manifest, or in the subfolder the user names. With no project folder (for example, a Cowork session with nothing connected), ask for the facts and save it in the outputs folder.
+
+## Step 2: Gather the facts
+
+Read the manifest, the entry points and CLI parsing code, the test and CI files, `LICENSE`, and the current README before asking anything. Read the code itself, because usage strings and comments go stale too. Ask the user only what the files cannot answer.
+
+**Updating or reviewing:** list every checkable claim in the README (commands, flags, imports, function names, paths, versions, environment variables, links, badge targets) and search the code for each. Then look for what was added since the README last changed. In a git repository, take the hash from the first command and use it in the second:
+
+```bash
+git log -1 --format=%h -- '<README path>'
+git log --oneline <hash>..HEAD
 ```
-README Progress:
-- [ ] Task identified: Creating / Adding / Updating / Reviewing
-- [ ] Facts gathered from the project files
-- [ ] Audience identified: _____
-- [ ] Project type: OSS / Personal / Internal / Config
-- [ ] Template selected from assets/templates/ (Creating or Adding only)
-- [ ] Draft (or review report) complete; README location told to the user
-- [ ] Verified against the project files (Step 4)
-- [ ] Asked: "Anything else to highlight or include that I might have missed?"
-```
 
-## Process
+Sort each claim into one of three groups:
 
-### Step 1: Identify the Task
+| Group | What to do |
+|-------|------------|
+| Contradicted by the code | Fix it, or in a review propose the replacement text with the evidence |
+| Confirmed | Leave it alone |
+| Can't be confirmed or disproved (a system package, a hosted URL, a tip from experience) | Keep it and put it in a "please confirm" list in your reply |
 
-**Ask:** "What README task are you working on?"
+## Step 3: Draft
 
-| Task | When |
-|------|------|
-| **Creating** | New project, no README yet |
-| **Adding** | Need to document something new |
-| **Updating** | Capabilities changed, content is stale |
-| **Reviewing** | Checking if README is still accurate |
+Creating: pick the type in [Project Types](#project-types) and copy its template from the line after the `---` separator. Fill the placeholders and delete every section with nothing real to say. Adding a section: match the existing README's style, and borrow from the template only what the section should cover.
 
-### Step 2: Gather the Facts
+Keep it as short as the reader allows and link to longer docs. Follow the Standard Readme order only when the user asks for a Standard Readme compliant README.
 
-Read the project before asking anything: the manifest (`package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`), the entry points and CLI usage strings, `LICENSE`, and any existing `README.md`. Answer the questions below from those files; ask the user only what the files cannot answer. With no project folder, ask the user for the facts.
+## Step 4: Verify
 
-**Creating:**
-1. What type of project is it? (see Project Types below)
-2. What problem does it solve, in one sentence?
-3. What's the quickest path to "it works"?
-4. Anything notable to highlight?
+Check the draft, or the replacement text in a review, then fix what fails and check again:
 
-**Adding a section:**
-1. What needs documenting?
-2. Where does it fit in the existing structure?
-3. Who needs this info most?
+1. **Run the examples.** Read what a command does first. In a review, or when an example writes files, work on a temp copy of the project. Run usage examples and the test command when they stay local: no install, no network write, no deploy, no delete, output in a temp folder that you remove afterwards. Show real output, not expected output. When an example fails, document the form that works and report the bug to the user.
+2. **Trace what you can't run** through the code, and list it in your reply as not run. The old README is never evidence for itself.
+3. **Check who owns the package name.** Before writing or keeping a public registry install command, look the name up: `npm view <name> name version description repository.url`, or fetch `https://pypi.org/pypi/<name>/json`, or the registry's own page for other ecosystems.
+   - It is this project: use the command.
+   - Not found: the package is unpublished, so give the from-source steps.
+   - Another project owns the name: readers would install a stranger's package. Leave the command out, give the from-source steps, and open your reply with the clash.
+   - No network: keep the command out of a new README, and say the name was not checked.
+   - Skip the lookup for a private package, because it would send an internal name to a public service.
+4. **Check the rest.** Every local link and path exists. Every badge has a real workflow, published package, or license file behind it and names the right license. No `[placeholder]` or template note remains. Nothing breaks the ground rules above.
 
-**Updating:**
-1. What changed? Ask only when the code doesn't show it.
-2. Read the current README and find the stale sections.
-3. Edit those sections in place, keeping the parts that are still accurate.
+## Step 5: Report
 
-**Reviewing:**
-1. Read the current README.
-2. Check it against the project state: manifest, main files, CLI.
-3. Report each stale or missing section with its evidence from the files and the replacement text.
-4. Apply the edits only when the user asks; then also update the "Last reviewed" date, if the README has one.
-
-### Step 3: Draft from the Template
-
-When creating, copy the template for the project type (see Project Types) from the line after its `---` separator; the lines above it are notes for you. Replace every `[placeholder]`, and delete any section that has nothing real to say instead of leaving it empty. When adding a section to an existing README, model it on the matching section of the template.
-
-Keep the template's section order. `references/art-of-readme.md` and `references/standard-readme-spec.md` order sections differently; read them as background, and follow the Standard Readme order only when the user asks for a Standard Readme compliant README.
-
-### Step 4: Verify
-
-Re-read the draft (or the review report) against the project files and fix what fails, then check again:
-- Every command, flag, file path, version, and license appears in the project's files.
-- No `[placeholder]` or template note remains.
-- Every local link points to a file that exists.
-- Every badge is backed by a real file, CI workflow, or published package.
-
-### Step 5: Always Ask
-
-After drafting or reporting, ask: **"Anything else to highlight or include that I might have missed?"**
+Say where the README is and, for an update, what changed, quoting anything you removed. Then list only what applies: problems found in the project, claims to confirm, examples not run, details left out, and the questions only the user can answer. For a secret you found, give the file and the variable's name, never its value.
 
 ## Project Types
 
-| Type | Audience | Key Sections | Template |
-|------|----------|--------------|----------|
-| **OSS** (open source) | Contributors, users worldwide | Installation, Usage, Contributing, License | `assets/templates/oss.md` |
-| **Personal** | Future-you, portfolio viewers | What it does, Tech stack, Learnings | `assets/templates/personal.md` |
-| **Internal** | Teammates, new hires | Setup, Architecture, Runbooks | `assets/templates/internal.md` |
-| **Config** | Future-you (confused) | What's here, Why, How to extend, Gotchas | `assets/templates/xdg-config.md` |
+| Type | Reader | Must answer | Template |
+|------|--------|-------------|----------|
+| **OSS** (open source) | Someone deciding whether to use it | What it does and why, requirements, install, usage, where to get help, license | `assets/templates/oss.md` |
+| **Personal** | Future-you, portfolio viewers | What it does, how to run it, what is interesting inside | `assets/templates/personal.md` |
+| **Internal** | Teammates, new hires | Who owns it, how to run it, how to deploy it, what breaks | `assets/templates/internal.md` |
+| **Config** | Future-you, confused | What each file does, how to extend it, what will surprise you | `assets/templates/xdg-config.md` |
 
-Tell the types apart from the files and the request: a published package or public repository with a license is OSS; dotfiles or tool settings with no build are Config; on-call, deployment, or private-registry details mean Internal; a side project or portfolio piece is Personal. **Ask the user** when these signals leave it unclear. Don't assume OSS defaults for everything.
-
-## Essential Sections (All Types)
-
-Every README needs at minimum:
-
-1. **Name** - Self-explanatory title
-2. **Description** - What + why in 1-2 sentences
-3. **Usage** - How to use it (examples help). In a Config README, "How to Extend" and "Gotchas" play this part.
+Judge the type from the files and the request: a public package or a licensed public repository is OSS; dotfiles or tool settings with no build are Config; on-call, deployment, or private-registry details mean Internal; a side project or portfolio piece is Personal. Ask when the signals leave it unclear.
 
 </instructions>
 
 ## Examples
 
 <example>
-**Task:** Creating README for OSS CLI tool
+**Task:** Create a README for a CLI the user is about to publish
 
-**Before (typical first draft):**
-```markdown
-# imgshrink
-A tool for doing stuff with images.
-
-## Installation
-npm install imgshrink
-
-## Usage
-imgshrink [options]
-```
-
-**After (audience-focused; an excerpt, so the template's other sections are left out):**
+**First draft (every command appears in the files, and two are still wrong):**
 ````markdown
 # imgshrink
-Shrink PNG and JPEG files without visible quality loss. Works on whole folders and skips files it can't make smaller.
+A powerful tool that cuts image sizes by up to 80%.
 
-## Installation
 ```bash
 npm install -g imgshrink
+imgshrink --quality 70 photos/
+```
+````
+
+**What Step 4 found:**
+- `npm view imgshrink` returned another author's package
+- `imgshrink --quality 70 photos/` failed: the parser takes `70` as the folder. `imgshrink photos/ --quality 70` worked
+- Nothing in the project supports "up to 80%"
+
+**README:**
+````markdown
+# imgshrink
+Shrinks the PNG and JPEG files in a folder and skips any it can't make smaller.
+
+## Requirements
+Node.js 20 or later
+
+## Installation
+```bash
+git clone https://github.com/example/imgshrink
+cd imgshrink
+npm install
+npm link
 ```
 
 ## Usage
 ```bash
-# Shrink every image in a folder
-imgshrink photos/
-
-# Preview the savings without writing any file
-imgshrink --dry-run photos/
-
-# Keep each original next to its shrunk copy
-imgshrink --keep-original banner.png
+$ imgshrink photos/ --quality 70
+banner.png  412 KB -> 188 KB
+logo.png    skipped (already smaller)
 ```
 ````
 
-**Why better:** Shows the problem it solves, demonstrates real scenarios, gives copy-paste commands.
+**Reply:** "The npm name `imgshrink` belongs to another project, so `npm install -g imgshrink` would install their code. Choose another name before you publish. Until then the README installs from source. I ran the usage example. I did not run the install steps. Flags before the folder break the parser, which is worth fixing."
 </example>
 
 <example>
-**Task:** Updating README after adding new feature
+**Task:** Review a README for accuracy
 
-**Before (buried in wall of text):**
-```markdown
-## Features
-This tool does X, Y, Z. It also now supports authentication via OAuth which can be configured using environment variables or a config file.
-```
-
-**After (scannable, actionable):**
+**README under review:**
 ````markdown
-## Features
-- **X** - Does this
-- **Y** - Does that
-- **Z** - Does the other thing
-- **OAuth auth** (new in v2.0) - See [Authentication](#authentication)
+# sheetsync
+Copies a Google Sheet to CSV.
 
-## Authentication
-Set `MYTOOL_OAUTH_TOKEN` or add to `~/.mytoolrc`:
-```yaml
-auth:
-  provider: oauth
-  token: your-token
+```js
+const { sync } = require("sheetsync");
+await sync("SHEET_ID", "out.csv");
 ```
+
+Sheets over about 50,000 rows time out, so split them first.
 ````
 
-**Why better:** New feature is discoverable, has its own section, shows exactly how to use it.
+**Findings:**
+1. `require` is out of date: the package is ESM-only (`"type": "module"` in `package.json`). Use `import { pull } from "sheetsync";`
+2. `sync()` is now `pull()`: `src/index.js` exports only `pull`. Use `await pull("SHEET_ID", "out.csv");`
+3. Missing: the `sheetsync watch` command, added after the README last changed (`bin` in `package.json`)
+
+**Please confirm:** the 50,000-row limit. Nothing in the code confirms or contradicts it, so I would keep it.
+
+The README is unchanged. Should I apply 1 to 3?
 </example>
 
 <example>
-**Task:** Config folder README (for future-you)
+**Task:** Config folder README for future-you
 
-**Before (no README or unhelpful):**
-```markdown
-# Config
-My config files.
-```
-
-**After (answers future-you's questions; an excerpt, so the template's other sections are left out):**
-```markdown
+````markdown
 # tmux Config
 
 > Last reviewed: 2026-10-15
 
-tmux set up to feel like GNU screen: a `C-a` prefix, key bindings in their own file, and plugins managed by TPM.
+tmux with a `C-a` prefix, key bindings in their own file, and plugins managed by TPM.
 
 ## What's Here
 | Path | Purpose |
 |------|---------|
 | `tmux.conf` | Entry point, sources everything else |
 | `conf/keys.conf` | All custom key bindings |
-| `plugins/` | Plugins, installed by TPM (not committed) |
-
-## Why This Setup
-- **Why TPM?** Installs and updates every plugin with one key press
-- **Why `C-a` as the prefix?** Kept from years of GNU screen
 
 ## How to Extend
 - **Add a plugin:** append `set -g @plugin 'owner/repo'` to `tmux.conf`, then press `prefix + I`
-- **Add a key binding:** put it in `conf/keys.conf`, not in `tmux.conf`
+- **Add a key binding:** put it in `conf/keys.conf`
 
 ## Gotchas
-- Press `prefix + I` after pulling changes, or new plugins stay missing
+- `prefix + y` calls `xclip`, which nothing here installs
 - Edits apply only after `tmux source-file tmux.conf` or a server restart
-```
-
-**Why better:** Future-you at 2am will thank past-you for the "Gotchas" section.
-</example>
-
-<example>
-**Task:** Creating README for internal team service
-
-**Before (missing operational context):**
-```markdown
-# User Service
-Handles users.
-
-## Setup
-Run `docker compose up`.
-```
-
-**After (onboarding-ready; an excerpt, so the template's other sections, such as Architecture, Deployment, and Contributing, are left out):**
-````markdown
-# User Service
-
-Manages authentication, profiles, and role-based access for the platform.
-
-**Team**: #platform-eng | **On-call**: PagerDuty rotation
-
-## Overview
-
-Every service that needs to know who a user is, or what they may do, asks this one. It owns the user and role tables and signs the session tokens the other services check.
-
-### Dependencies
-- **Upstream**: PostgreSQL, Redis, Auth0
-- **Downstream**: Billing Service, Notification Service
-
-## Local Development Setup
-
-### Prerequisites
-- Docker Desktop >= 4.x
-- Access to 1Password `Platform Eng` vault for env vars
-
-### Running Locally
-
-```bash
-cp .env.example .env        # then fill from 1Password
-docker compose up -d
-curl http://localhost:3000/health   # expect {"status":"ok"}
-```
-
-### Running Tests
-
-```bash
-npm test                     # unit tests
-npm run test:integration     # requires running Docker services
-```
-
-## Troubleshooting
-
-### Auth0 callback fails locally
-- **Symptom**: Login redirects to staging instead of back to localhost
-- **Cause**: `AUTH0_BASE_URL` defaults to the staging URL
-- **Fix**: Set `AUTH0_BASE_URL=http://localhost:3000` in `.env`
 ````
 
-**Why better:** New team members can run the service in under 5 minutes. Troubleshooting section prevents the most common support question.
-</example>
-
-<example>
-**Task:** Reviewing an existing README for accuracy
-
-**Before (stale, misleading):**
-````markdown
-# sheetsync
-A Node library that copies a Google Sheet to CSV.
-
-## Installation
-npm install sheetsync
-
-## Usage
-```js
-const { sync } = require("sheetsync");
-await sync("SHEET_ID", "out.csv");
-```
-````
-
-**Review findings (each with its evidence):**
-1. The package is ESM-only (`"type": "module"` in `package.json`), so `require` fails
-2. `sync()` is now `pull()`: `src/index.js` exports only `pull`
-3. Node.js 20 or later is required (`engines` in `package.json`), and the README doesn't say so
-4. The `sheetsync watch` command (`bin` in `package.json`) is undocumented
-
-**After (applied once the user asked for the edits):**
-````markdown
-# sheetsync
-Copy a Google Sheet to CSV once, or keep the file in sync as the sheet changes.
-
-## Installation
-Requires Node.js 20+
-
-```bash
-npm install sheetsync
-```
-
-## Usage
-
-### Library
-```js
-import { pull } from "sheetsync";
-await pull("SHEET_ID", "out.csv");
-```
-
-### CLI
-```bash
-npx sheetsync watch SHEET_ID out.csv
-```
-````
-
-**Why better:** Every section matches the actual project state. Stale docs erode trust faster than no docs.
+**Reply:** "The files don't say why you chose `C-a` or TPM, so I left the reasons out. Tell me and I'll add them. `conf/sync.conf` line 4 holds an access token: I kept it out of the README, and it should move out of the file."
 </example>
 
 ## References
 
 | File | Read it when |
 |------|--------------|
-| `references/section-checklist.md` | Deciding which sections to keep or drop for the project type |
-| `references/style-guide.md` | Writing or reviewing the prose: vague descriptions, buried prerequisites, filler |
-| `references/art-of-readme.md` | Trimming a long README (move detail to linked pages), or arranging content from broad to specific (background; the template's order still wins) |
+| `references/style-guide.md` | Writing or reviewing the prose |
+| `references/art-of-readme.md` | The user asks to shorten or reorder a long README |
 | `references/make-a-readme.md` | Deciding whether an optional section (Support, Roadmap, Visuals, Project Status) earns a place |
-| `references/standard-readme-spec.md` | The user asks for a Standard Readme compliant README (see Step 3) |
+| `references/standard-readme-spec.md` | The user asks for a Standard Readme compliant README |
 | `references/standard-readme-example-minimal.md` | Same request, to see the smallest compliant layout |
 | `references/standard-readme-example-maximal.md` | Same request, to see every optional section in place |
-| `assets/templates/` | Step 3: oss, personal, internal, and xdg-config templates |

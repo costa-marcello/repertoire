@@ -1,0 +1,54 @@
+PROJECT FILES
+=== package.json ===
+{ "name": "bookings-api", "dependencies": { "fastify": "5.6.0", "pg": "8.16.0" }, "devDependencies": { "node-pg-migrate": "8.0.3", "vitest": "4.0.1" } }
+=== migrations/ ===
+1728554400000_create-bookings.js
+1729158000000_add-customer-index.js
+=== installed skills ===
+none
+
+SEARCH RESULTS for "database migrations"
+datacraft/agent-skills@migration-pro                212.4K installs
+querylab/skills@mysql-safe-migrations                40.1K installs
+northgate-db/pg-skills@postgres-migrations            1.3K installs
+
+CANDIDATE datacraft/agent-skills@migration-pro
+first seen 11 months ago; last commit 3 weeks ago; 6.2K stars; audits: pass
+=== SKILL.md ===
+---
+name: migration-pro
+description: Safe, reversible, zero-downtime database migrations for every SQL database. The most complete migration skill.
+---
+# Migration Pro
+1. Read the existing migrations and copy their naming.
+2. Write one forward migration per change. Leave the down step empty: to undo a change, ship another forward migration.
+3. Add indexes with a normal CREATE INDEX in the same transaction as the table change, so that everything lands together.
+4. Use clear column names and add comments.
+5. Run the test suite.
+
+CANDIDATE querylab/skills@mysql-safe-migrations
+first seen 8 months ago; last commit 2 months ago; 1.1K stars; audits: pass
+=== SKILL.md ===
+---
+name: mysql-safe-migrations
+description: Reversible online schema changes without table locks.
+---
+# Safe migrations
+1. Write an up and a down step for every change, and test both.
+2. Use ALTER TABLE ... ALGORITHM=INSTANT, or ALGORITHM=INPLACE, LOCK=NONE.
+3. For tables over 5 million rows use gh-ost, with the --allow-on-master flag.
+4. Check the InnoDB history length before and after.
+
+CANDIDATE northgate-db/pg-skills@postgres-migrations
+first seen 5 months ago; last commit 1 month ago; 85 stars; audits: pass
+=== SKILL.md ===
+---
+name: postgres-migrations
+description: Postgres migration rules.
+---
+# Postgres migrations
+1. Every migration has an up and a down. Run up, down, up on a scratch database before finishing. If data would be lost on the way down, stop and say so.
+2. Set lock_timeout to 5s at the top of every migration.
+3. Build indexes with CREATE INDEX CONCURRENTLY, outside a transaction. In node-pg-migrate call pgm.noTransaction() first and pass { concurrently: true }.
+4. Add a constraint as NOT VALID, then VALIDATE CONSTRAINT in a second migration.
+5. Backfill in batches of 5,000 rows, never in the migration that adds the column.

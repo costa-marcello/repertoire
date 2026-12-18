@@ -14,8 +14,10 @@ Three end-to-end runs of the create-skill workflow, step by step. SKILL.md has s
 
 **Step 1, intent.**
 - The name and purpose come from the input.
+- Need check: the job repeats, no installed skill knows the rules, and they are too long for CLAUDE.md, so a skill fits.
+- Outcomes: only brand colours appear, headlines use the display typeface, and dark backgrounds get the dark-mode palette.
 - One question remains: where the brand files are, and whether the skill is personal or for the project. The user answers "the design-system repo, for the whole team".
-- Location: `.claude/skills/brand-guidelines/` in that repository, which has no `.claude-plugin/`. Target: `claude-code`. The team works in Claude Code, so a project skill is enough; to reach Cowork too, it would go into a plugin repository instead (`distribution.md`).
+- Location: `.claude/skills/brand-guidelines/` in that repository, which has no `.claude-plugin/`. Target: `claude-code`. The team works in Claude Code, so a project skill is enough; to reach Cowork too, it would go into a plugin or be uploaded to claude.ai (`distribution.md`).
 
 **Step 2, evals and baseline.**
 - Workspace: `brand-guidelines-workspace/` in the scratchpad.
@@ -52,11 +54,14 @@ Then copy the workspace evals over the skeletons.
 - Replace the TODO placeholders, and ask the user for the logo.
 
 **Step 6, validate.**
-- Pass 1:
+- Before the reviews (steps 7 and 8 run here too, after quick_validate):
   - quick_validate exits 0 with `style=0`. The Cowork check finds nothing: no scripts, no injection, and the outputs are files.
   - The with-skill runs meet 8 of 9 expectations. The dark-mode case uses the light palette, because `colors.md` lists the dark variants at the end and SKILL.md never points to them.
   - Fix: one line in SKILL.md, "On dark backgrounds, use the dark-mode table in `colors.md`."
-- Pass 2: all expectations pass, and the review-skill subagent reports Grade A with zero Style notes.
+- Trigger check: "restyle the pricing page, it looks off" does not load the skill in 2 of 3 rounds, so the description gains "restyles". A new round gets all 10 right.
+- The dark-mode case runs again and now passes.
+- The baseline misses the palette on all three cases, so nothing is too close to call and no other case is repeated. Purpose A.
+- Review 1: the review-skill subagent reports Build A, so Overall is A and the loop stops.
 
 **Steps 7 to 9.**
 - Sanitization: the user declines, because the skill is internal.
@@ -108,16 +113,16 @@ python ${CLAUDE_SKILL_DIR}/scripts/init_skill.py csv-report --path .claude/skill
 - SKILL.md states that the script needs only the Python standard library.
 
 **Step 6, validate.**
-- Pass 1:
+- Before the reviews (steps 7 and 8 run here too, after quick_validate):
   - quick_validate exits 0, but `RESULT` shows `style=1`: an `[S2]` line reports only 2 `<example>` blocks. Exit 0 is not enough, so add a third example for the missing-file case and re-run until `RESULT` shows `style=0`.
   - The Cowork check passes: SKILL.md runs the script through `${CLAUDE_SKILL_DIR}/scripts/summarise.py`, and the script prints the table instead of opening anything.
-  - The with-skill runs pass every expectation.
-  - The review-skill subagent reports Grade A with zero Style notes.
-- Pass 2: quick_validate exits 0 with `style=0`, and the review-skill subagent again reports Grade A with zero Style notes.
+  - The with-skill runs pass every expectation, and all 10 trigger queries are right in one round.
+- The skill reads the semicolon file that the baseline gets wrong; that is the only gain, so the baseline case is run once more and fails again. Purpose A.
+- Review 1: the review-skill subagent reports Build A, so Overall is A and the loop stops.
 
 **Steps 7 to 9.** No sanitization (built from scratch). The scan is clean. The skill is used in place.
 
-**Step 10, iterate.** A Haiku run on a file with Windows line endings miscounts the rows. A fourth eval case covers that input. Its baseline runs while `.claude/skills/csv-report/` is installed, so its prompt adds "Do not use the Skill tool.", and its transcript shows no Skill call. The fix opens files with `newline=""`, and step 6 passes again within this round.
+**Step 10, iterate.** The user takes the full check, because the skill will be published. A `haiku` run on a file with Windows line endings miscounts the rows. A fourth eval case covers that input. Its baseline runs while `.claude/skills/csv-report/` is installed, so its transcript is checked; it shows no Skill call. The fix opens files with `newline=""`, the cases pass again, and a new subagent does review 2, because the edit ended the earlier A: Build A.
 
 ## 3. changelog: updating a skill after a failure
 
@@ -152,13 +157,12 @@ python ${CLAUDE_SKILL_DIR}/scripts/init_skill.py csv-report --path .claude/skill
 **Step 6, validate.**
 - quick_validate exits 4 with the pre-existing `[m9]` line on `changelog/references/changelog_format.md` (356 lines, no Contents heading). The change did not cause it, so list it under findings that predate the change instead of fixing it.
 - With the skill, case 1 now produces a minor release that lists "Add CSV export", and cases 2 and 3 still pass.
-- Run the review-skill gate and fix what it reports about the changed lines, within 3 passes.
-- Report findings about untouched parts of the skill to the user instead of fixing them silently.
-- Regression: once a pass is clean, invoke `repertoire:review-skill` (or `review-skill`) from the main conversation with the absolute path of `skills/changelog` and `report only regression`. It asks the user, who says yes, then re-runs all three cases from `changelog/evals/evals.json`; each passes on the first run, so nothing blocks finishing.
+- Review 1 is the regression run: invoke `repertoire:review-skill` (or `review-skill`) from the main conversation with the absolute path of `skills/changelog` `report only`, and the results file from this step. It says how many runs it needs, reuses the with-skill runs, and runs the three cases without any skill.
+- No case fails. Build is B because of the old `[m9]`. A finding about a part the change did not touch goes to the user instead of being fixed silently, and starts no new round, so the loop stops here. Report that an A needs the `## Contents` list.
 
 **Steps 7 to 9.**
 - No sanitization is needed.
 - The scan is clean. No zip: the skill ships through the plugin.
 - Marketplace: the kit has `.claude-plugin/marketplace.json`, and its entries carry no `version`, so `marketplace_update.md` says to add none. Run `claude plugin validate .`, check the diff, and tell the user to push: Claude Code users get the fix with `/plugin marketplace update`, and Cowork picks up the pushed commit.
 
-**Step 10, iterate.** Run the new case on Haiku as well. It passes, so the fix is done. Report the before and after results per eval case to the user.
+**Step 10, iterate.** No failure is left, so report the before and after results per eval case to the user.

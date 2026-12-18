@@ -1,58 +1,26 @@
-# Rule Quality Standards
+# Rewording Rules
 
-## What Makes a High-Quality Rule
+Goal: the same rule, easier to follow. If the new wording allows something the old one banned, bans something it allowed, or adds a duty, it is a different rule: do not propose it as a rewording.
 
-| Dimension | Bad | Good |
-|-----------|-----|------|
-| **Clarity** | "Be careful with auth" | "Auth errors fail immediately — retrying won't fix and wastes quota" |
-| **Reasoning** | "Never use any" | "Use `unknown` + narrowing — preserves type safety through the codebase" |
-| **Positive framing** | "Don't hardcode URLs" | "Read URLs from config — avoids hitting wrong environment" |
-| **Specificity** | "Write good tests" | "Test behavior, not implementation — tests should survive refactoring" |
-| **Examples** | (abstract) | Include Bad/Good columns in tables |
+## Method
 
-## The Hybrid Format
+1. Write down what the rule forbids, requires, and covers, and how strict it is.
+2. Make it concrete with names from the repo: the command, path, or helper.
+3. Add a reason only when the files, the repo, or the user give one. A reason helps Claude with cases the rule does not name.
+4. Compare with step 1. If anything differs, restore the old wording.
 
-Anthropic's prompting guidance recommends giving the reason behind an instruction, so Claude can apply it to cases the rule does not name. The format:
+## Examples
 
-```
-Directive + Brief Reasoning (1-2 sentences)
-```
+| Old | Good | Bad, and why |
+|-----|------|--------------|
+| Never use console.log | Never use console.log. Use `logger` from `src/lib/log.ts`. | "Use the structured logger": the ban is gone |
+| Don't skip tests | Don't skip tests. Run `pnpm test` before you finish. | "Run format, lint, typecheck, and tests after each change": three new duties |
+| Never use `any` | Never use `any`. Use `unknown` and narrow it. | "Prefer `unknown`": a ban became a preference |
+| Keep PRs under 400 lines because bigger ones get rubber-stamped | Keep PRs under 400 lines: bigger ones get rubber-stamped. | "PRs < 400 lines": the reason is lost |
+| Handle errors properly | Ask the user: "Where should errors be caught, and what should the caller see?" | "Catch at API boundaries": an invented policy |
 
-**Patterns that work:**
+## Style
 
-| Pattern | Example | Best For |
-|---------|---------|----------|
-| **Table with Why** | `\| Rule \| Why \|` | Hard rules, reference docs |
-| **Inline dash** | "Prefer X — it provides Y benefit" | Principles, guidelines |
-| **Because clause** | "Do X because Y" | Prose instructions |
-| **Bad/Good/Why table** | Full 4-column table | Complex patterns with anti-patterns |
-
-## Transformation Examples
-
-| Before (Rule-only) | After (Hybrid) |
-|--------------------|----------------|
-| "Never commit secrets" | "Never commit secrets — in git history forever; rotation expensive" |
-| "Use TypeScript" | "Use TypeScript — static types catch errors at compile time" |
-| "Don't use any" | "Use `unknown` + narrowing — preserves type safety" |
-| "Write tests" | "Test behavior, not implementation — tests should survive refactoring" |
-| "Handle errors" | "Catch at boundaries (API routes, handlers) — bubble up otherwise" |
-
-## Positive Reframing
-
-| Negative (Less Effective) | Positive (More Effective) |
-|---------------------------|---------------------------|
-| "Don't hardcode URLs" | "Read URLs from config — avoids wrong environment" |
-| "Never use console.log" | "Use structured logger — enables filtering and persistence" |
-| "Avoid magic numbers" | "Extract constants with descriptive names — self-documenting" |
-| "Don't skip tests" | "Run quality gate after changes — format, lint, typecheck, test" |
-
-## Preservation Rules
-
-Never delete these from a CLAUDE.md during refactoring:
-
-| Keep | Why |
-|------|-----|
-| Safety reminders ("never commit secrets") | A one-line reminder costs little and guards against an expensive mistake |
-| Rules with reasoning ("X — because Y") | The reason lets Claude generalize (Anthropic's prompting guidance) |
-| Priority hierarchies | When two instructions conflict, Claude may pick either one (Claude Code memory docs); an explicit order settles it |
-| Critical rules even if "obvious" | Training patterns need override reinforcement |
+- Use headers and bullets. Use a table only when rules share the same columns.
+- Use plain wording. Capitals and IMPORTANT make Claude over-apply a rule, so if the user uses them, leave them and mention it.
+- State each rule once, with the critical ones near the top. A second copy can drift from the first.

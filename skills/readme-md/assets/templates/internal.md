@@ -1,106 +1,61 @@
-# Internal/Work Project README Template
+# Internal Project README Template
 
-Use this template for team codebases, services, and internal tools.
-Focus on onboarding new team members and operational knowledge.
+For team codebases, services, and internal tools. Delete every section with nothing real to say,
+and link to a doc that already covers one. Name secrets and where to get them, never their values.
 
 ---
 
-# [Service/Project Name]
+# [Service or Project Name]
 
-[One-line description of what this service does]
+[What it does, why it exists, and where it fits]
 
-**Team**: [Team name or slack channel]  
-**On-call**: [Rotation or contact info]
+**Team**: [Team name or channel] | **On-call**: [Rotation or contact]
 
-## Overview
-
-[2-3 sentences on what this does, why it exists, and where it fits in the system architecture.]
-
-### Dependencies
+## Dependencies
 
 - **Upstream**: [Services this depends on]
 - **Downstream**: [Services that depend on this]
 
-## Local Development Setup
+## Local Setup
 
-### Prerequisites
+[Required tools with versions, and the access a new starter must request]
 
-- [Required tool 1 with version]
-- [Required tool 2]
-- Access to [internal system/VPN/etc]
-
-### Environment Variables
-
-| Variable | Description | Where to get it |
-|----------|-------------|-----------------|
-| `DATABASE_URL` | [Description] | [1Password/Vault/etc] |
-| `API_KEY` | [Description] | [Where to find] |
-
-### Running Locally
+| Variable | Purpose | Where to get it |
+|----------|---------|-----------------|
+| `[NAME]` | [What it controls] | [Vault or owner] |
 
 ```bash
-[Step-by-step commands to get running]
+[Commands to run it, then one that shows it works]
 ```
 
-### Running Tests
-
 ```bash
-[Test commands]
+[Test command]
 ```
 
 ## Architecture
 
-[Brief description of system design. Link to architecture diagrams if they exist.]
-
-```
-[Simple ASCII diagram if helpful]
-```
-
-### Key Files
+[How a request or job flows through it, or a link to the design doc]
 
 | Path | Purpose |
 |------|---------|
-| `src/[important-file]` | [What it does] |
-| `config/` | [Configuration files] |
+| `[path]` | [What it does] |
 
 ## Deployment
 
-[How to deploy, or link to deployment docs]
-
-### Environments
-
-| Environment | URL | Notes |
-|-------------|-----|-------|
-| Development | [URL] | [Notes] |
-| Staging | [URL] | [Notes] |
-| Production | [URL] | [Notes] |
+[How to deploy and roll back, or a link. Environments, if there is more than one.]
 
 ## Runbooks
 
-### [Common Task 1]
-
-```bash
-[Commands or steps]
-```
-
-### [Common Task 2]
+### [Common task]
 
 [Steps]
 
 ## Troubleshooting
 
-### [Common Problem 1]
+### [Symptom, as the reader sees it]
 
-**Symptom**: [What you see]  
-**Cause**: [Why it happens]  
-**Fix**: [How to resolve]
+[Cause, then fix]
 
 ## Contributing
 
-[Link to team contribution guidelines or PR process]
-
-## Related Docs
-
-- [Link to design doc]
-- [Link to API docs]
-- [Link to monitoring dashboard]
+[Link to the team's review process]

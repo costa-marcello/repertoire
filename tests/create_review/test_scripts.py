@@ -50,6 +50,8 @@ def fill_template(skill_dir: Path) -> None:
     text = skill_md.read_text(encoding="utf-8")
     text = re.sub(r"^description: .*$", FILLED_DESCRIPTION, text, count=1, flags=re.MULTILINE)
     skill_md.write_text(TODO_RE.sub(FILLED_TEXT, text), encoding="utf-8")
+    for evals in (skill_dir / "evals").glob("*.json"):
+        evals.write_text(TODO_RE.sub(FILLED_TEXT, evals.read_text(encoding="utf-8")), encoding="utf-8")
 
 
 def make_dir_link(link: Path, target: Path) -> None:
@@ -128,7 +130,7 @@ class InitSkill(TempDirCase):
         self.assertEqual(0, self.init("demo-skill", "--path", str(self.tmp)))
         findings = qv.collect_findings(self.tmp / "demo-skill")
         self.assertTrue(findings)
-        self.assertEqual({("M9", "major", "definitive")},
+        self.assertEqual({("M9", "major", "definitive"), ("S5", "style", "definitive")},
                          {(f.rule_id, f.severity, f.confidence) for f in findings})
         self.assertTrue(all("[TODO" in f.message for f in findings))
 
@@ -614,7 +616,8 @@ class PackageSkill(TempDirCase):
         self.assertEqual(0, code, output)
         self.assertIn(package_skill.UPLOAD_NOTE + "\n", output)
         self.assertIn("claude.ai", package_skill.UPLOAD_NOTE)
-        self.assertIn("Cowork", package_skill.UPLOAD_NOTE)
+        self.assertIn("Cowork also loads", package_skill.UPLOAD_NOTE)
+        self.assertNotIn("not for Cowork", package_skill.UPLOAD_NOTE)
         with zipfile.ZipFile(out / f"{CLEAN_NAME}.zip") as archive:
             names = set(archive.namelist())
         self.assertEqual({f"{CLEAN_NAME}/SKILL.md", f"{CLEAN_NAME}/scripts/run.py",

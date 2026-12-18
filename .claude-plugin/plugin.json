@@ -1,6 +1,6 @@
 {
   "name": "repertoire",
-  "description": "Skills for Claude Code and Cowork: create and review skills against one rule catalog, research a topic with parallel subagents, write READMEs and CLAUDE.md files, design distinctive interfaces, and find more skills.",
+  "description": "Skills for Claude Code and Cowork: create and review skills against one rule catalog, research a topic with parallel subagents, write READMEs and CLAUDE.md files, and find more skills.",
   "author": {
     "name": "Costa Marcello"
   },
@@ -14,6 +14,6 @@
     "skill-review",
     "research",
     "readme",
-    "ui-design"
+    "claude-md"
   ]
 }

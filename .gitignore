@@ -32,6 +32,7 @@ CLAUDE.local.md
 # skip the plugin (.claude-plugin/) or list csv-summary as a skill (SKILL.md).
 skills/create-skill/evals/files/team-tools/
 skills/create-skill/evals/files/csv-summary/
+skills/create-skill/evals/files/sample-app/
 *-workspace/
 dist/
 /*.zip

@@ -1,71 +1,38 @@
 # Config Folder README Template
 
-Use this template for XDG config folders, dotfiles, script folders,
-and any local folder you'll return to later wondering "what is this?"
-
-The audience is future-you, probably confused.
+For XDG config folders, dotfiles, and script folders. The reader is future-you, confused.
+Delete every section with nothing real to say. Reasons come from comments, commits, or the user.
 
 ---
 
 # [Tool or Folder Name] Config
 
-> Last reviewed: [YYYY-MM-DD]
+> Last reviewed: [YYYY-MM-DD, today's date from the system clock]
 
-[One sentence: what this folder configures and why you have custom config]
+[What this folder configures]
 
 ## What's Here
 
 | Path | Purpose |
 |------|---------|
 | `[file-or-folder]` | [What it does] |
-| `[file-or-folder]` | [What it does] |
-| `[file-or-folder]` | [What it does] |
-
-### [Subfolder 1] (if complex enough to warrant detail)
-
-[Brief explanation of what's in this subfolder]
-
-### [Subfolder 2]
-
-[Brief explanation]
 
 ## Why This Setup
 
-[1-2 paragraphs explaining your philosophy or goals for this config. What problems were you solving? What workflow are you optimizing for?]
-
-## How to Extend
-
-### Adding a new [thing]
-
-1. [Step 1]
-2. [Step 2]
-3. [Step 3]
-
-### Adding a new [other thing]
-
-1. [Steps]
+- **[Choice]:** [The stated reason]
 
 ## Dependencies
 
-[What needs to be installed for this config to work]
+[What must be installed first, including anything the config calls but does not install]
 
-```bash
-[Install commands if applicable]
-```
+## How to Extend
+
+- **Add a [thing]:** [Which file, and what to run afterwards]
 
 ## Gotchas
 
-- [Thing that will confuse future-you]
-- [Non-obvious behavior]
-- [Files that shouldn't be edited directly]
-- [Order dependencies or load sequences]
+- [What will confuse future-you: load order, generated files, a step needed after pulling]
 
-## Sync/Backup
+## Sync and Backup
 
-[How this config is backed up or synced across machines, if applicable]
-
-## Related
-
-- [Link to tool's official docs]
-- [Link to your dotfiles repo if this is part of it]
-- [Other relevant resources]
+[How it reaches another machine]

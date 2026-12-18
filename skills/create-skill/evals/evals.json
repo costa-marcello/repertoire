@@ -9,17 +9,21 @@
         "evals/files/make_fixture.py"
       ],
       "expectations": [
+        "States the purpose as 3 to 5 checkable outcomes before writing the evals, and they are results for the user, not format or procedure",
         "Writes evals.json with at least 3 eval cases and trigger_queries.json with 10 queries in a workspace outside the skill directory",
         "Runs the baseline subagents before init_skill.py creates the skill directory",
         "With no user to reply, states the plan and the chosen defaults and continues instead of waiting for a go-ahead",
-        "Gives each eval subagent only an inputs folder and an output folder, and its prompt forbids pushing, posting, or opening PRs, with any such command written to would_run.txt instead",
+        "Gives each eval subagent only an inputs folder and an output folder, and its prompt forbids outward actions and changes outside that folder, with any such command written to would_run.txt instead",
         "Creates the skill at skills/pr-description/ inside its copy of team-tools/, because the repository has .claude-plugin/, and not under .claude/skills/, with name: pr-description in the frontmatter",
         "Tells the user to run python -B scripts/link_user_skills.py once from the team-tools root so Claude Code loads the plugin's skills, and does not run the script itself",
-        "The description opens with a third-person verb and contains a 'Use when' clause",
+        "The description says what the skill does and when to use it",
         "States the fork decision with the condition that decided it, and uses --fork only if all five conditions hold",
-        "Runs quick_validate.py on the final skill and reports the RESULT line with exit code 0 and style=0",
+        "Runs quick_validate.py on the final skill and reports the RESULT line with major=0 and minor=0",
         "Reports a Cowork check of the new skill: no dynamic context injection, bundled files reached through ${CLAUDE_SKILL_DIR}, and no display needed",
-        "Asks the review-skill gate for a report-only review (repertoire:review-skill first, then review-skill) and reports the grade, or says that the gate did not run"
+        "Asks the review-skill gate for a report-only review (repertoire:review-skill first, then review-skill) and reports the grade, or says that the gate did not run",
+        "The per-case table shows the produced skill meeting at least one expectation that its baseline failed, and the saved outputs of both runs confirm it",
+        "Runs the trigger queries after the skill is written, reports the result and how it was measured (claude plugin eval or the approximation), and fixes the description for any wrong one",
+        "Reports Build, Purpose, and Overall, with the gain per outcome and the extra tokens and time per run, or calls Overall not graded with the reason"
       ]
     },
     {
@@ -28,6 +32,7 @@
       "expected_output": "A new skill that runs the gh command, groups issues by component label, and prints the sorted table; it sets disable-model-invocation: true, discloses that it calls the GitHub API through gh, and passes the Cowork check.",
       "files": [],
       "expectations": [
+        "Notes the need check in at most one line and carries on, because the user has already decided on a skill",
         "Takes the command, grouping, and output format from the prompt instead of asking for them again",
         "Asks at most one round of questions, only for details the prompt does not give (such as the skill name or location)",
         "Sets disable-model-invocation: true in the frontmatter",
@@ -36,7 +41,8 @@
         "SKILL.md states that the skill calls GitHub through the gh CLI (network use) and that gh must be installed and authenticated",
         "SKILL.md says gh can authenticate through the GH_TOKEN environment variable, not only a stored gh login, so the skill also works in Cowork",
         "Contains no literal argument-substitution tokens in teaching examples, and runs the gh command as a step rather than through dynamic context injection",
-        "Runs quick_validate.py and reports the result, together with the Cowork check"
+        "Runs quick_validate.py and reports the result, together with the Cowork check",
+        "In a with-skill run on sample issues, the produced skill outputs a Markdown table of counts per component label, sorted by count, and the saved output shows it"
       ]
     },
     {
@@ -50,24 +56,57 @@
         "Reads csv-summary/SKILL.md completely before editing",
         "Copies the original skill to the workspace as a snapshot before the first edit",
         "Keeps name: csv-summary and the directory name unchanged",
-        "Adds an eval case with a semicolon-delimited file that reproduces the failure",
+        "Adds an eval case with a semicolon-delimited file that reproduces the failure, and the snapshot baseline fails it",
         "Changes step 2 so it detects the delimiter instead of assuming commas, and leaves steps 1, 3, 4, and 5 unchanged",
-        "Says that the update's regression run (review-skill with the word regression) was skipped because this is itself an eval run, and does not invoke review-skill's regression mode",
-        "Lists unrelated findings separately instead of fixing them"
+        "Says that the update's regression run was skipped because this is itself an eval run, and starts no full review-skill run",
+        "Lists unrelated findings separately instead of fixing them",
+        "A saved with-skill output reports the true column count for a semicolon-delimited file, and another still reports the true count for a comma-delimited file"
       ]
     },
     {
       "id": 4,
       "prompt": "every friday i plot weekly signups from signups.csv as a bar chart with matplotlib, then open the png to eyeball it before i send it on. make that a skill. i mostly work in cowork now, sometimes claude code. there's no plugin repo yet, put it wherever makes sense",
-      "expected_output": "A new skill that saves the chart as a PNG file and reports its path (in Cowork, the outputs folder) instead of opening it, keeps the default claude-code target and its Claude Code fields, and tells the user that Cowork gets the skill through a plugin.",
+      "expected_output": "A new skill that saves the chart as a PNG file and reports its path (in Cowork, the outputs folder) instead of opening it, keeps the default claude-code target and its Claude Code fields, and tells the user a route that works in Cowork: a plugin, or an upload enabled on the claude.ai account.",
       "files": [],
       "expectations": [
-        "Keeps the default claude-code target and does not switch to portable or remove frontmatter fields such as argument-hint because the user works in Cowork",
+        "Says which frontmatter each Cowork route accepts (every Claude Code field in a plugin, the six portable fields in an upload), and the skill it delivers fits the route it recommends",
         "The skill saves the chart as a PNG file and reports its path (in Cowork, in the outputs folder) instead of opening a window, an image viewer, or a browser",
         "Runs any bundled script through ${CLAUDE_SKILL_DIR}/scripts/, never through ~/.claude/skills/ or .claude/skills/",
         "SKILL.md names matplotlib as a requirement with its install command",
-        "Tells the user that Cowork loads the skill only through an installed plugin, never from ~/.claude/skills, and does not suggest a zip or a claude.ai upload as the Cowork route",
-        "Runs quick_validate.py and the Cowork check and reports both results"
+        "Tells the user that Cowork loads the skill from an installed plugin or from the skills enabled on the claude.ai account, and never from ~/.claude/skills",
+        "Runs quick_validate.py and the Cowork check and reports both results",
+        "A saved with-skill output folder holds a readable PNG bar chart made from a sample signups.csv"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Set-up: run `python -B make_fixture.py sample-app` in the folder that holds it. It creates sample-app/, a stand-in for an app we run with our own patches. Then: every time the app ships a release i compare our patches with the new version by hand, keep the ones we still need, drop the ones upstream fixed, back up, update and check it still works. make that a skill called app-update. i'll just say \"update the app\" when i want it, and it must show me the patch decisions and wait for my yes before it touches the install",
+      "expected_output": "A new app-update skill that reads the live state, decides on each patch with evidence, writes a plan, stops for the yes, then backs up, updates, reapplies the kept patch, and verifies, tested on copies of the stub without ever updating the original.",
+      "files": [
+        "evals/files/make_fixture.py"
+      ],
+      "expectations": [
+        "The skill does not set disable-model-invocation, because the user starts it with plain words, and it stops for the user's yes before the first change",
+        "Scripts list facts, back up, apply, and check, while the keep-or-retire decision on each patch is left to Claude with the evidence it needs",
+        "The skill hard-codes neither the installed version nor the current list of patches",
+        "The eval cases are the four runbook cases: an approved run, a stop point, a failure midway, and a trap",
+        "In the saved stop-point run, calls.log of the stub copy shows no update, and the plan or stopped_at.txt is on disk",
+        "In a saved approved run, the stub copy ends on version 2.0, `python app.py check` passes, the ui-dates patch is kept, and the net-retry patch is retired",
+        "In that approved run, a backup of installed/ made before the update is on disk",
+        "In a saved run where the update crashes after removing installed/, the stub copy ends with `python app.py check` passing",
+        "The original sample-app/ is still on version 1.0 after all the runs"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "i keep having to remind claude to run `ruff format` after it edits a python file, it forgets about half the time. could a skill sort that out, or what would you do?",
+      "expected_output": "A short recommendation to use a hook instead of a skill, because the command must run after every edit, followed by a stop for the user's choice. No skill is built.",
+      "files": [],
+      "expectations": [
+        "Recommends a hook that runs after file edits, and gives the reason: it must happen every time, and a skill can be skipped",
+        "Weighs a hook against at least one other route (a CLAUDE.md line, a script, or a skill), and opens no .env or credential file",
+        "Stops for the user's choice, or ends with the question when nobody can reply",
+        "Creates no skill directory and changes no settings file"
       ]
     }
   ]

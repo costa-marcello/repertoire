@@ -14,3 +14,7 @@ Requires Python 3.8 or later.
 from datakit import process
 process("input.csv")
 ```
+
+## Good to know
+
+Network drives make big conversions crawl. Copy the file to a local disk first, trust me on this one.

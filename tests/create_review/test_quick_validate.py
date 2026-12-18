@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import re
 import sys
 import tempfile
@@ -42,8 +43,8 @@ class ValidatorCase(unittest.TestCase):
     def tearDown(self) -> None:
         self._tmp.cleanup()
 
-    def findings(self, skill: Path, portable: bool = False) -> list[qv.Finding]:
-        return qv.collect_findings(skill, portable=portable)
+    def findings(self, skill: Path, portable: bool = False, local: bool = False) -> list[qv.Finding]:
+        return qv.collect_findings(skill, portable=portable, local=local)
 
     def ids(self, skill: Path, confidence: str | None = None, portable: bool = False) -> set[str]:
         return {
@@ -108,7 +109,21 @@ class FTriggers(ValidatorCase):
         self.assertEqual({"F"}, self.ids(make_skill(self.tmp, frontmatter=fm)))
 
     def test_missing_description(self):
-        self.assertIn("F", self.ids(make_skill(self.tmp, frontmatter=f"name: {CLEAN_NAME}\n")))
+        # Claude Code loads it and lists the first body line; an upload rejects it.
+        for index, extra in enumerate(("", "description:\n", 'description: "  "\n')):
+            skill = make_skill(self.tmp / str(index), frontmatter=f"name: {CLEAN_NAME}\n{extra}")
+            self.assertEqual({"M8"}, self.ids(skill), extra)
+            self.assertIn("F", self.ids(skill, portable=True), extra)
+            manual = make_skill(self.tmp / f"manual-{index}",
+                                frontmatter=f"name: {CLEAN_NAME}\ndisable-model-invocation: true\n{extra}")
+            self.assertClean(manual)
+
+    def test_non_string_description(self):
+        # Claude Code shows a number as text and falls back to the first body line for a list.
+        for index, value in enumerate(("2026", "true", "[csv, reports]")):
+            skill = make_skill(self.tmp / str(index), frontmatter=f"name: {CLEAN_NAME}\ndescription: {value}\n")
+            self.assertEqual({"M8"}, self.ids(skill), value)
+            self.assertIn("F", self.ids(skill, portable=True), value)
 
     def test_empty_body(self):
         self.assertIn("F", self.ids(make_skill(self.tmp, body="\n")))
@@ -123,7 +138,8 @@ class FTriggers(ValidatorCase):
 class NameAndKeys(ValidatorCase):
     def test_name_must_match_folder(self):
         skill = make_skill(self.tmp, folder="other-folder")
-        found = [f for f in self.findings(skill) if f.rule_id == "M9"]
+        self.assertEqual({"m12"}, self.ids(skill), "Claude Code loads it, so it is Minor there")
+        found = [f for f in self.findings(skill, portable=True) if f.rule_id == "M9"]
         self.assertTrue(any("does not match the folder" in f.message for f in found))
 
     def test_invalid_name_characters(self):
@@ -167,9 +183,11 @@ class NameAndKeys(ValidatorCase):
         self.assertNotIn("m12", portable)
 
     def test_reserved_folder_names(self):
-        for folder in ("synced", "anthropic-skills-extra"):
+        for folder in ("synced", "anthropic-skills"):
             fm = f"name: {folder}\ndescription: {CLEAN_DESCRIPTION}\n"
             self.assertIn("M9", self.ids(make_skill(self.tmp, name=folder, frontmatter=fm)), folder)
+        self.assertTrue(qv.folder_name_errors("anthropic-skills:pdf"))
+        self.assertEqual([], qv.folder_name_errors("anthropic-skills-notes"), "only the exact name is reserved")
 
     def test_portable_requires_name(self):
         skill = make_skill(self.tmp, frontmatter=f"description: {CLEAN_DESCRIPTION}\n")
@@ -214,8 +232,20 @@ class Description(ValidatorCase):
         self.assertNotIn("M8", self.ids(skill))
         self.assertIn("M8", self.ids(skill, portable=True))
 
-    def test_angle_brackets_are_m9(self):
-        self.assertIn("M9", self.description_ids('"Converts <csv> files. Use when the user asks."'))
+    def test_spec_limits_are_minor_in_claude_code_and_m9_when_portable(self):
+        long_text = "Converts files. Use when the user asks. " + "x" * qv.MAX_DESCRIPTION_LENGTH
+        for index, description in enumerate(("Converts files under <10 MB. Use when the user asks.", long_text)):
+            skill = make_skill(self.tmp / str(index), frontmatter=f"name: {CLEAN_NAME}\ndescription: {description}\n")
+            self.assertEqual({"m12"}, self.ids(skill))
+            self.assertEqual({"M9"}, self.ids(skill, portable=True))
+
+    def test_user_only_skill_needs_no_trigger_clause(self):
+        # Anthropic's own deploy example: the description never reaches Claude.
+        fm = f"name: {CLEAN_NAME}\ndescription: Deploys the application to production.\ndisable-model-invocation: "
+        for index, value in enumerate(("true", "yes", "1", '"true"')):
+            self.assertClean(make_skill(self.tmp / str(index), frontmatter=fm + value + "\n"))
+        off = make_skill(self.tmp / "off", frontmatter=fm + "false\n")
+        self.assertEqual({"M8"}, self.ids(off))
 
     def test_non_verb_opening_is_s6(self):
         self.assertEqual({"S6"}, self.description_ids("CSV summaries for reports. Use when the user asks."))
@@ -310,6 +340,52 @@ class BundledPaths(ValidatorCase):
         self.assertNotIn("M5", self.ids(skill))
 
 
+class MarkdownLinks(ValidatorCase):
+    """M5: relative Markdown links to any folder, in SKILL.md and the bundled Markdown files."""
+
+    def m5(self, skill: Path) -> list[tuple[str, str, int]]:
+        return [(f.confidence, f.file, f.line) for f in self.findings(skill) if f.rule_id == "M5"]
+
+    def test_broken_links_outside_the_standard_folders(self):
+        for index, link in enumerate(("[forms](FORMS.md)", "[api](reference/api.md#errors)", "![chart](img/a.png)",
+                                      '[api](./docs/api.md "API notes")', "[old](<old notes.md>)",
+                                      "[up](docs/../gone.md)")):
+            skill = make_skill(self.tmp / str(index), body=body_with(f"Read {link} first."))
+            self.assertEqual([qv.DEFINITIVE], [c for c, _, _ in self.m5(skill)], link)
+
+    def test_reference_style_link(self):
+        skill = make_skill(self.tmp, body=body_with("Read the [forms guide][forms].\n\n[forms]: FORMS.md"))
+        self.assertEqual(1, len(self.m5(skill)))
+
+    def test_wrong_case_is_m5(self):
+        skill = make_skill(self.tmp, body=body_with("Read [forms](Forms.md)."))
+        write_file(skill / "FORMS.md", "# Forms\n")
+        self.assertEqual(1, len(self.m5(skill)))
+
+    def test_links_in_bundled_markdown(self):  # leads, because the file may be a sample document
+        skill = make_skill(self.tmp, body=body_with("Read [the guide](references/guide.md) and [api](reference/api.md)."))
+        write_file(skill / "references" / "guide.md",
+                   "# Guide\n\n[ok](other.md), [root](references/other.md), [gone](missing.md)\n")
+        write_file(skill / "references" / "other.md", "# Other\n")
+        write_file(skill / "reference" / "api.md", "# API\n\n[gone](errors.md)\n")
+        self.assertEqual([(qv.CHECK, "reference/api.md", 3), (qv.CHECK, "references/guide.md", 3)],
+                         self.m5(skill))
+
+    def test_a_standard_folder_link_is_reported_once(self):
+        skill = make_skill(self.tmp, body=body_with("Read [the guide](references/guide.md) first."))
+        self.assertEqual(1, len(self.m5(skill)))
+
+    def test_links_that_are_not_bundled_files_pass(self):
+        body = body_with(
+            "See [docs](https://example.com/a.md), [mail](mailto:a@example.com), [top](#examples), "
+            "[placeholder](<file>.md), [variable](${CLAUDE_SKILL_DIR}/x.md), [site](/docs/a.md), "
+            "[sibling](../other/README.md), [text](url), and `[code](code.md)`.\n\n"
+            "```markdown\n[fence](fence.md)\n```\n\n<example>\n[example](example.md)\n</example>")
+        skill = make_skill(self.tmp, body=body)
+        write_file(skill / "assets" / "template.md", "# Title\n\n[License](LICENSE.md)\n")
+        self.assertEqual([], self.m5(skill))
+
+
 class Scripts(ValidatorCase):
     def test_swallowing_and_interactive_scripts_are_m6(self):
         skill = make_skill(self.tmp)
@@ -387,6 +463,11 @@ class ReferencesAndPaths(ValidatorCase):
     def test_placeholder_user_path_passes(self):
         skill = make_skill(self.tmp, body=body_with("Files live in /Users/username/projects/ or ~/.claude/skills/."))
         self.assertClean(skill)
+
+    def test_local_target_is_exempt_from_m11(self):
+        skill = make_skill(self.tmp, body=body_with("Logs live in C:\\Users\\jsmith\\logs and /Users/jsmith/logs/."))
+        self.assertEqual({"m11"}, self.ids(skill))
+        self.assertEqual([], self.findings(skill, local=True))
 
     def test_m11_applies_to_references_but_not_powershell_fences(self):
         skill = make_skill(self.tmp)
@@ -480,8 +561,14 @@ class StyleRules(ValidatorCase):
         body = CLEAN_BODY + "\n".join(f"Line {n}." for n in range(450)) + "\n"
         self.assertEqual({"S3"}, self.ids(make_skill(self.tmp, body=body)))
         body = CLEAN_BODY + "\n".join(f"Line {n}." for n in range(520)) + "\n"
-        self.assertEqual({"M1", "S3"}, self.ids(make_skill(self.tmp, folder="longer", body=body,
+        self.assertEqual({"m16", "S3"}, self.ids(make_skill(self.tmp, name="longer", body=body,
                                                           frontmatter=f"name: longer\ndescription: {CLEAN_DESCRIPTION}\n")))
+
+    def test_size_is_graded_by_characters_too(self):
+        # Long lines must not hide a huge file: the same few lines, at three sizes.
+        for folder, chars, expected in (("under", 15000, set()), ("over", 25000, {"m16"}), ("huge", 41000, {"M1"})):
+            body = CLEAN_BODY + ("word " * (chars // 5)) + "\n"
+            self.assertEqual(expected, self.ids(make_skill(self.tmp, name=folder, body=body)), folder)
 
 
 class CommandLineContract(ValidatorCase):
@@ -553,7 +640,7 @@ class CommandLineContract(ValidatorCase):
         valid, message, warnings = qv.validate_skill(make_skill(self.tmp, evals=False))
         self.assertTrue(valid, message)
         self.assertEqual(2, len(warnings))
-        fm = f"name: wrong-name\ndescription: {CLEAN_DESCRIPTION}\n"
+        fm = f"name: Bad_Name\ndescription: {CLEAN_DESCRIPTION}\n"
         valid, message, _ = qv.validate_skill(make_skill(self.tmp, folder="broken", frontmatter=fm))
         self.assertFalse(valid)
         self.assertIn("[M9]", message)
@@ -635,7 +722,7 @@ class ForkNegation(ValidatorCase):
         # QV-12: "```csv```" is inline code, so later lines are still prose.
         text = "```csv``` is the only accepted input format.\n\nAsk the user which file to read."
         self.assertTrue(self.m2(text))
-        skill = make_skill(self.tmp, folder="inline-ticks",
+        skill = make_skill(self.tmp, name="inline-ticks",
                            frontmatter=f"name: inline-ticks\ndescription: {CLEAN_DESCRIPTION}\n",
                            body=body_with("```csv``` is the only accepted input format."))
         self.assertEqual(set(), self.ids(skill))
@@ -854,9 +941,9 @@ class LinkedFolders(ValidatorCase):
         link = self.tmp / "installed" / CLEAN_NAME
         if not make_dir_link(link, real):
             self.skipTest("cannot create a symlink or junction here")
-        self.assertNotIn("M9", self.ids(link))
-        self.assertIn("M9", self.ids(real))
-        valid, message, _ = qv.validate_skill(link.resolve())  # package_skill validates the resolved path
+        self.assertClean(link)
+        self.assertEqual({"m12"}, self.ids(real))
+        valid, message, _ = qv.validate_skill(link.resolve(), portable=True)  # package_skill validates the resolved path
         self.assertFalse(valid)
         self.assertIn("real-name", message)
 
@@ -966,7 +1053,7 @@ class CountsAndNames(ValidatorCase):
             self.assertLess(len(data.replace(b"\r\n", b"\n")), 20000)
             if newline == "\r\n":
                 self.assertGreater(len(data), 20000, "the CRLF copy must exceed the limit to test anything")
-            self.assertNotIn("S3", self.ids(skill), newline.encode())
+            self.assertNotIn("m16", self.ids(skill), newline.encode())
 
     def test_name_with_trailing_newline_is_rejected(self):
         self.assertEqual([], qv.name_errors("demo"))
@@ -1002,13 +1089,20 @@ class DescriptionLists(ValidatorCase):
             "Converts CSV files. Activates when a CSV file is opened.",
             "Converts CSV files when users upload one.",
             "Converts CSV files when the users upload one.",
+            "Converts CSV files. Use it for CSV summaries.",
+            "Checks staged changes. Use before committing or opening a pull request.",
+            "Converts CSV files. Use after an export finishes.",
+            "Converts CSV files. Use on any CSV export.",
+            "Converts CSV files. Use this skill to summarise a CSV export.",
+            "Converts CSV files. Use during a data review.",
         )
         for index, description in enumerate(forms):
             self.assertEqual([], self.m8(description, f"trigger-{index}"), description)
 
     def test_unlisted_trigger_forms_are_m8(self):
         for index, description in enumerate(("Converts CSV files. Triggered by CSV uploads.",
-                                             "Converts CSV files. Use it for CSV summaries.")):
+                                             "Converts CSV files with a tool in use on many teams.",
+                                             "Converts CSV files. Use pandas.")):
             self.assertTrue(self.m8(description, f"unlisted-{index}"), description)
 
     def test_first_and_second_person_words(self):
@@ -1244,6 +1338,115 @@ class BreaksInCowork(ValidatorCase):
         write_file(skill / "scripts" / "other.py", "from webbrowser import open as show\n")
         self.assertEqual([(qv.CHECK, "scripts/other.py", 1), (qv.CHECK, "scripts/show.py", 2)], self.m11(skill))
         self.assertEqual(0, qv.exit_code_for(self.findings(skill)))
+
+    def test_local_target_skips_cowork_checks_but_not_install_paths(self):
+        skill = make_skill(self.tmp, body=body_with("Branch: !" + "`git branch`"))
+        write_file(skill / "scripts" / "show.py", "import webbrowser\n")
+        self.assertEqual({"M11"}, self.ids(skill))
+        self.assertEqual([], self.findings(skill, local=True))
+        own = make_skill(self.tmp / "own", body=body_with(f"Run `{self.OWN_PATH}`."))
+        self.assertEqual(["M11"], [f.rule_id for f in self.findings(own, local=True) if f.confidence == qv.DEFINITIVE
+                                   and f.rule_id == "M11"])
+        self.assertEqual(0, run_script("quick_validate.py", str(skill), "--local").returncode)
+        self.assertEqual(2, run_script("quick_validate.py", str(skill), "--local", "--portable").returncode)
+
+
+class DestructiveCommandLeads(ValidatorCase):
+    """M4 and M13 leads: destructive commands with no check before them, and an open shell grant."""
+
+    def leads(self, text: str) -> list[qv.Finding]:
+        # A bare body: the clean one has a Verify step, which counts as an earlier check.
+        self.count = getattr(self, "count", 0) + 1
+        skill = make_skill(self.tmp / str(self.count), body=f"# Demo\n\n{text}\n")
+        return [f for f in self.findings(skill) if f.rule_id == "M4"]
+
+    def test_unchecked_command_is_one_check_lead(self):
+        for text in ("1. Run `rm -rf ~/old`.", "```bash\ngit push origin main\n```", "Run `npm publish`.",
+                     "Run `Remove-Item -Recurse $dir` without asking.", "Run `git push`, then verify the remote.",
+                     "## Check\n\nRun `git reset --hard`."):
+            found = self.leads(text)
+            self.assertEqual([qv.CHECK], [f.confidence for f in found], text)
+            self.assertIn("M13", found[0].message)
+        found = self.leads("Run `git push`.\n\nRun `npm publish`.")
+        self.assertEqual(1, len(found))
+        self.assertIn("also lines", found[0].message)
+
+    def test_false_alarms_stay_quiet(self):
+        for text in ("1. Run the tests.\n2. Run `git push`.", "Ask the user, then run `npm publish`.",
+                     "Never run `git push --force`.", "Do not use `rm -rf` here.", 'Run `rm -rf "$tmp"`.',
+                     "<example>\nRun `git push`.\n</example>", "Run `rm notes.txt`.", "Run `git status`, then `git push`."):
+            self.assertEqual([], self.leads(text), text)
+
+    def test_open_shell_grant_is_an_m13_check(self):
+        def ids(value: str) -> set[str]:
+            self.count = getattr(self, "count", 0) + 1
+            fm = f"name: {CLEAN_NAME}\ndescription: {CLEAN_DESCRIPTION}\nallowed-tools: {value}\n"
+            return self.ids(make_skill(self.tmp / str(self.count), frontmatter=fm))
+        for value in ("Bash", '"Read, Bash(*)"', "[Read, PowerShell]"):
+            self.assertEqual({"M13"}, ids(value), value)
+        for value in ("Read Grep", "Bash(git status *) Read", "[Read, 'Bash(npm test *)']", "BashOutput"):
+            self.assertEqual(set(), ids(value), value)
+
+
+class PowerShellLeads(ValidatorCase):
+    """M6 leads in .ps1 scripts."""
+
+    def lines(self, source: str) -> list[int]:
+        skill = make_skill(self.tmp)
+        write_file(skill / "scripts" / "run.ps1", source)
+        found = [f for f in self.findings(skill) if f.rule_id == "M6"]
+        self.assertTrue(all(f.confidence == qv.CHECK for f in found))
+        return [f.line for f in found]
+
+    def test_prompt_empty_catch_and_silenced_errors(self):
+        source = ("$name = Read-Host 'Name'\ntry { Get-Item $name } catch { }\n"
+                  "try { Get-Item $name } catch [System.IO.IOException] {\n}\n"
+                  "Stop-Service x -ErrorAction SilentlyContinue\n$ErrorActionPreference = 'SilentlyContinue'\n")
+        self.assertEqual([1, 2, 3, 5], self.lines(source))
+
+    def test_lookalikes_pass(self):
+        source = ("# never use Read-Host\n<# catch { }\nSilentlyContinue #>\n$ProgressPreference = 'SilentlyContinue'\n"
+                  "if (Get-Command git -ErrorAction SilentlyContinue) { 'ok' }\n"
+                  "try { Get-Item x } catch { Write-Error $_; exit 1 }\n")
+        self.assertEqual([], self.lines(source))
+
+
+class EvalContents(ValidatorCase):
+    """S5 looks inside the evals, and the M5 message names the prefix for another project's file."""
+
+    def s5(self, change) -> str:
+        skill = make_skill(self.tmp)
+        path = skill / "evals" / "evals.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        change(data)
+        write_file(path, json.dumps(data))
+        return " ".join(f.message for f in self.findings(skill) if f.rule_id == "S5")
+
+    def test_each_broken_case_is_s5(self):
+        changes = {
+            "[TODO": lambda d: d["evals"][0].update(expected_output="[TODO: fill]"),
+            "case 1 has no prompt": lambda d: d["evals"][0].update(prompt=" "),
+            "case 2 has no expectations": lambda d: d["evals"][1].update(expectations=[]),
+            "id 1 is used twice": lambda d: d["evals"][1].update(id=1),
+            "not 'csv-report'": lambda d: d.update(skill_name="other"),
+            "evals/files/gone.csv": lambda d: d["evals"][0].update(files=["evals/files/gone.csv"]),
+        }
+        for expected, change in changes.items():
+            self.assertIn(expected, self.s5(change))
+
+    def test_existing_files_entry_passes(self):
+        write_file(self.tmp / CLEAN_NAME / "evals" / "files" / "a.csv", "a\n")
+        self.assertEqual("", self.s5(lambda d: d["evals"][0].update(files=["evals/files/a.csv"])))
+
+    def test_placeholder_trigger_query_is_s5(self):
+        skill = make_skill(self.tmp)
+        write_file(skill / "evals" / "trigger_queries.json", '[{"query": "[TODO: x]", "should_trigger": true}]')
+        self.assertEqual(["evals/trigger_queries.json"], [f.file for f in self.findings(skill)])
+
+    def test_prefixed_path_to_another_project_passes_as_the_message_says(self):
+        skill = make_skill(self.tmp / "a", body=body_with("Run `scripts/build.py`."))
+        self.assertIn("<checkout>/scripts/build.py", self.findings(skill)[0].message)
+        self.assertClean(make_skill(self.tmp / "b", body=body_with("Run `<checkout>/scripts/build.py`.")))
 
 
 if __name__ == "__main__":

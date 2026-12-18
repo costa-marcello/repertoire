@@ -1,90 +1,51 @@
-# Source Categories
+# Sources
 
-<!-- Used when filling {FOCUS} and {QUERIES}, so subagents know WHERE to search. -->
+<!-- Where each kind of evidence lives, by field and by region. Suggestions for the agents, not limits -->
 
-## Community Sources (Human Discussions)
+## Contents
 
-Subagents searching community sources look for real human opinions, recommendations, debates, and experience reports.
+1. [By field](#by-field)
+2. [What people say](#what-people-say)
+3. [A company](#a-company)
+4. [By region](#by-region)
 
-**Exclude** the sites the Python script covered (`SCRIPT_SOURCES`: reddit.com, x.com and twitter.com when both API keys work). The script has real engagement metrics (upvotes, likes, reposts) for them, so do not duplicate that work. Every site not in `SCRIPT_SOURCES` is in scope: when `reddit.com` or `x.com` is missing from it (web-only, one key only, or a script error), those sites are in scope for the community subagents. Parallel Search and Keenable read Reddit threads, and both return the text of public X posts: Parallel's results often show view and like counts, and Keenable's also cover Bluesky and Threads (checked 16 October 2026). The built-in WebSearch and WebFetch reach neither Reddit nor X, so with that backend both go under Gaps.
+## By field
 
-Each group below is the main ground of one community agent (the roles are in SKILL.md, Phase 2).
+| Field | Primary | Independent |
+|-------|---------|-------------|
+| Software and technology | Project documentation, changelogs, repository issues, standards (W3C, IETF, ISO) | Reproducible benchmarks, specialist press, maintainers' own posts |
+| Business and management | Filings, official statistics, regulators, professional bodies | Academic studies, surveys that show their method, business press |
+| Consumer products | Maker's specification and manual, energy labels, recall notices | Independent testers such as Which? (UK) and Consumer Reports (US), long-term owner reviews |
+| Health | Health agencies, clinical guidelines, ClinicalTrials.gov | Cochrane reviews, papers on PubMed |
+| Law, policy and rights | The text in force, regulator and government guidance, court rulings | Explainers from law firms and consumer bodies |
+| Science | Papers, through PubMed, arXiv, Semantic Scholar or OpenAlex (a preprint is not peer-reviewed) | Systematic reviews, replications |
 
-### Tech forums (C1)
-- Hacker News (news.ycombinator.com), Lobsters (lobste.rs)
-- Stack Overflow and Stack Exchange
-- GitHub Discussions and issues, Dev.to
-- For a non-technical topic: that field's own communities (for a business topic, see [Business and sales topics](#business-and-sales-topics))
+For a price or a plan, read the seller's own page live. For a law, check whether the text is proposed, adopted or already in effect.
 
-### Reddit and forums (C2)
-- Reddit: the topic's subreddits
-- The product's own user community, such as HubSpot Community, Dynamics Community or Salesforce Trailblazer Community: user posts, not the vendor's own blog posts
-- Spiceworks: IT buyers and admins
-- Discourse forums (*.discourse.org, community.* domains)
-- Indie Hackers, for founder and SaaS topics (many posts promote the author's product)
+## What people say
 
-### Social posts (C3)
-- X, Bluesky and Threads: post text from search results, with engagement counts only where a result shows them. Never fetch an x.com page, which needs a login.
-- LinkedIn: Keenable returns posts and articles (`linkedin.com/pulse`) with dates. Parallel's `site:linkedin.com` returns pages from other sites, so LinkedIn needs Keenable (checked 16 October 2026).
+- Reddit: the topic's own communities
+- The product's or profession's own forum, and Stack Exchange
+- Hacker News and Lobsters for software
+- Reviews: shops and app stores for consumer products, and TrustRadius, Gartner Peer Insights, G2 and Capterra for business software
+- YouTube: hands-on tests
+- X, Bluesky, Threads and LinkedIn: public posts
+- Outside English: Habr (Russian), Qiita (Japanese), V2EX (Chinese), and the market's own forums
 
-### Reviews and video (C4)
-- TrustRadius, and Gartner Peer Insights (each review gives the reviewer's role and company size)
-- G2 and Capterra, whose pages often refuse automated reads
-- Product Hunt: launch reactions
-- YouTube: video pages with transcript snippets, mostly hands-on reviews and tests
+Reviews and social posts can be paid for or posted by the seller. Look for detail that only a user would know.
 
-### Non-English communities (C5)
-- Habr (Russian), Qiita (Japanese), V2EX (Chinese, skip reseller posts marked 推广)
-- Regional forums for the topic's main markets
+## A company
 
-### Also useful (any agent, when a result turns up)
-- Personal blogs, Medium articles and Substack newsletters
-- Discord and Slack archives, when publicly indexed
+Its own newsroom, annual report and pricing page, the official register and filings, public contracts it has won, job adverts (what it is building and with which tools), news from the last year, and customer and staff reviews. Private companies publish less, so say which figures are estimates.
 
-## Business and Sales Topics
+## By region
 
-For a sales, marketing, CRM or market topic, the agents swap tech sources for these (all checked 16 October 2026):
+Use the row for the market in the brief. Anywhere else, search first for that country's own register, tender portal, law database and statistics office, in its own language.
 
-- **C1 (communities):** Pavilion (joinpavilion.com) and Revenue Operations Alliance (practitioner articles by sales and RevOps leaders), and the sales subreddits (r/sales, r/salesforce, r/CRM, r/SaaS) when the backend can read Reddit and `reddit.com` is not in `SCRIPT_SOURCES`. C2 keeps the rest of Reddit
-- **C2 and C4 as listed above:** product user communities (HubSpot Community, Dynamics Community) and buyer reviews (TrustRadius, Gartner Peer Insights) matter most here. At `--quick`, where C4 does not run, C2 searches TrustRadius and Gartner Peer Insights too
-- **O2 (publications and analysts):** Harvard Business Review, Gartner's newsroom (survey-based press releases), Forrester's blogs, diginomica and ComputerWeekly (enterprise software and UK coverage). Vendor research reports, such as a CRM vendor's "state of sales" survey, count as industry reports from an interested party
-- **O4 (institutions):** national statistics (in the UK, ONS business surveys), regulators (in the UK, the ICO on PECR and GDPR for outreach) and professional bodies (in the UK, the Institute of Sales Professionals)
-
-## Official Sources (Authoritative/Institutional)
-
-Subagents searching official sources look for verified facts, announcements, documentation, and expert analysis.
-
-### Primary authority
-- Official project documentation and websites
-- GitHub repos: READMEs, changelogs, release notes, issues
-- Company engineering blogs (e.g., engineering.fb.com, blog.google), and vendor blogs hosted on community sites (e.g., Microsoft Tech Community)
-- Government domains (.gov, .gov.uk, .europa.eu)
-
-### Peer-reviewed / institutional
-- Academic papers (arXiv, Google Scholar, Semantic Scholar)
-- Industry reports (Gartner, Forrester, McKinsey, Deloitte)
-- Conference proceedings (NeurIPS, ICML, ACL, IEEE, ACM)
-- Standards bodies (W3C, IETF, ISO)
-
-### Expert / publication
-- Expert blogs with established authority
-- Reputable tech publications (Ars Technica, Wired, MIT Tech Review, The Verge)
-- Industry-specific publications (InfoQ, The New Stack, Protocol)
-- Curated newsletters by recognized experts
-
-## Query Adaptation by QUERY_TYPE
-
-| QUERY_TYPE | Community Focus | Official Focus |
-|------------|----------------|----------------|
-| RECOMMENDATIONS | "best {TOPIC}" on HN, forums, review sites; comparison threads; "what do you use for {TOPIC}" | Official feature comparisons, benchmark reports, analyst recommendations |
-| NEWS | Community reactions and discussion threads; "thoughts on {TOPIC}" | Press releases, official announcements, changelog entries |
-| PROMPTING | Technique sharing threads, prompt galleries, community tips | Official prompting guides, documentation, research papers on prompting |
-| GENERAL | Broad discussion threads, experience reports, debates | Documentation, whitepapers, industry analysis |
-
-## Domain Quality Signals
-
-When evaluating sources, prefer:
-- **Recency**: Content published inside the search period (`{DATE_FROM}` to today; the user sets it before each run, see SKILL.md, "Search period")
-- **Specificity**: Sources that discuss the exact topic, not tangentially related
-- **Engagement**: Community sources with replies/votes > silent posts
-- **Authority**: Official sources from the actual project/org, not third-party summaries
+| Region | Company register and filings | Public tenders | Law | Statistics |
+|--------|------------------------------|----------------|-----|------------|
+| UK | find-and-update.company-information.service.gov.uk (Companies House) | find-tender.service.gov.uk, contractsfinder.service.gov.uk, publiccontractsscotland.gov.uk | legislation.gov.uk | ons.gov.uk |
+| EU | e-justice.europa.eu (links the national registers) | ted.europa.eu | eur-lex.europa.eu | ec.europa.eu/eurostat |
+| US | sec.gov (EDGAR, listed companies), state registers | sam.gov, usaspending.gov | congress.gov, federalregister.gov | census.gov, bls.gov |
+| Canada | ised-isde.canada.ca (Corporations Canada), sedarplus.ca (listed companies) | canadabuys.canada.ca | laws-lois.justice.gc.ca | statcan.gc.ca |
+| Australia | asic.gov.au, abr.business.gov.au | tenders.gov.au | legislation.gov.au | abs.gov.au |

@@ -1,16 +1,11 @@
 # Make a README
 
-## Contents
-
-1. [Suggestions for a Good README](#suggestions-for-a-good-readme)
-2. [What's Next?](#whats-next)
-
 > Source: [makeareadme.com](https://www.makeareadme.com) by Danny Guo, condensed.
 > License: [MIT](https://github.com/dguo/make-a-readme/blob/main/LICENSE)
 
 ## Suggestions for a Good README
 
-Every project is different, so pick the sections that apply to yours. When a README grows long, move the detail into separate documentation and link it, rather than deleting the information.
+Every project is different, so pick the sections that apply to yours. When a README grows long, move the detail into separate documentation and link it, rather than deleting the information: the source says "too long is better than too short".
 
 ### Name
 
@@ -42,7 +37,7 @@ Tell people where they can go to for help. It can be any combination of an issue
 
 ### Roadmap
 
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+If you have ideas for releases in the future, it is a good idea to list them in the README. Use only plans the user gives you.
 
 ### Contributing
 
@@ -63,25 +58,3 @@ For open source projects, say how it is licensed.
 ### Project Status
 
 If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
-
-## What's Next?
-
-### More Documentation
-
-When a README outgrows one page, move the detail to a wiki or a documentation site and link it. Default to the project's existing docs site. When there is none, suggest the generator that fits the stack: MkDocs for Python projects, Docusaurus for JavaScript ones. The others are alternatives:
-
-- [Docusaurus](https://docusaurus.io/)
-- [GitBook](https://www.gitbook.com/)
-- [MkDocs](https://www.mkdocs.org/)
-- [Read the Docs](https://readthedocs.org/)
-- [Docsify](https://docsify.js.org/)
-
-### Changelog
-
-Record release history in `CHANGELOG.md` rather than in the README. See [Keep a Changelog](https://keepachangelog.com/).
-
-### Contributing Guidelines
-
-Just having a "Contributing" section in your README is a good start. Another approach is to split off your guidelines into their own file (`CONTRIBUTING.md`). If you use GitHub and have this file, then anyone who creates an issue or opens a pull request will get a link to it.
-
-You can also create an issue template and a pull request template. These files give your users and collaborators templates to fill in with the information that you'll need to properly respond.

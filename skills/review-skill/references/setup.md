@@ -2,7 +2,7 @@
 
 review-skill runs on its own, but its automated checks come from create-skill's scripts. Install both skills together so the validator is found next to this skill.
 
-Every install step below downloads packages. The review itself makes no network calls, so review-skill offers these steps and the user runs them.
+Every install step below downloads packages. The review itself downloads nothing (it only looks up official sources for M14, and built-ins that do the same job), so review-skill offers these steps and the user runs them.
 
 ## Install both skills
 
@@ -19,14 +19,7 @@ npx skills add costa-marcello/repertoire -s create-skill -s review-skill
 
 ## Where the validator is looked up
 
-SKILL.md step 2 takes the first of these folders that contains `quick_validate.py`:
-
-1. `${CLAUDE_SKILL_DIR}/../create-skill/scripts/`, the create-skill beside review-skill. The path resolves inside the plugin cache and through a linked repository checkout. When a session hands over a `${CLAUDE_SKILL_DIR}` that is blank or points at a missing folder, the Skill folder ground rule finds review-skill's folder first.
-2. `.claude/skills/create-skill/scripts/` in the project
-3. `.agents/skills/create-skill/scripts/` in the project
-4. `~/.claude/skills/create-skill/scripts/`
-5. `~/.agents/skills/create-skill/scripts/`
-6. The folder of the last match Glob lists for `**/*create-skill/scripts/quick_validate.py` in `~/.claude`, then `/mnt/skills`, outside the target. It finds the plugin copy a cloud session syncs, and the `*` also matches a `repertoire:create-skill` folder.
+SKILL.md step 2 lists the folders, in order. The first, beside review-skill, resolves inside the plugin cache and through a linked repository checkout. The last, a Glob, finds the plugin copy a cloud session syncs; its `*` also matches a `repertoire:create-skill` folder.
 
 These folders locate create-skill only. review-skill reads its own files relative to its folder (`${CLAUDE_SKILL_DIR}`, or the one its Skill folder ground rule finds), never through an install location, because plugin installs and Cowork keep it elsewhere (M11).
 
@@ -70,11 +63,11 @@ gitleaks version
 With `<dir>` set to the absolute path of the folder found above, `<target>` set to the skill folder under review, and each placeholder kept inside its single quotes (on Windows, run these with the Bash tool, which is Git Bash, or with PowerShell, where they run unchanged):
 
 ```bash
-python '<dir>/quick_validate.py' '<target>' [--portable]
+python '<dir>/quick_validate.py' '<target>' [--portable | --local]
 python '<dir>/security_scan.py' '<target>' --verbose --no-marker
 ```
 
-Leave out `--portable` for the default platform target, `claude-code`, which covers Claude Code and Cowork: plugin skills, with every Claude Code frontmatter field. Add it only for the portable platform target, a single-skill upload to claude.ai or the Claude API, which accepts only six frontmatter fields.
+SKILL.md, Platform targets, says when to add `--portable` or `--local`.
 
 `--no-marker` keeps security_scan from writing its pass marker into the target, which review-skill relies on in every mode. security_scan ends with `RESULT secrets=<n> leads=<n>`; exit 1 or 2 means secrets only when that line shows `secrets` above 0.
 

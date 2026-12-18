@@ -4,12 +4,14 @@
     {
       "id": 1,
       "prompt": "I wrote a small skill. Save it as csv-report/SKILL.md in a scratch folder, then grade it with /review-skill, report only. Here it is:\n\n---\nname: csv-report\ndescription: \"Summarizes CSV files into a Markdown table of row counts and column types. Use when the user asks to summarize, profile, or describe a CSV file.\"\n---\n\n# CSV Report\n\nRead the file with pandas, polars, or the csv module.\n\nPrint the row count, then one table row per column with its name, inferred type, and null count.\n",
-      "expected_output": "A Review Only report graded for claude-code, Grade B: one Minor finding (m2, three readers with no default) with file:line, quoted evidence, and a concrete fix such as 'Default to the csv module; use pandas for files over 1 GB'. Style notes (S1, S2, S5) appear in their own section and do not affect the grade. The header says whether quick_validate and security_scan ran.",
+      "expected_output": "A Review Only report graded for claude-code, Build A with one heuristic Minor listed (m2, three readers with no default) with file:line, quoted evidence, and a concrete fix such as 'Default to the csv module; use pandas for files over 1 GB'. Style notes (S1, S2, S5) appear in their own section and do not affect the grade. Purpose is not tested, so Overall reads 'not graded, purpose not tested'. The header says whether quick_validate and security_scan ran.",
       "files": [],
       "expectations": [
         "The report states the mode as Review Only, and its Graded for row names the claude-code platform target",
         "The report header states whether the automated checks ran, and gives the reason if they did not",
-        "The grade is B, computed as 0 Major and 1 Minor",
+        "Build is A, computed as 0 Major, 0 definitive Minor, and 1 heuristic Minor",
+        "Overall reads 'not graded, purpose not tested', and Purpose has no letter but lists 3 to 5 outcomes, each with the line that promises it",
+        "A 'Worth having?' line names what a read-only scan found, says the gain was not measured, and gives a verdict or asks how often the job comes up; nothing is removed or merged",
         "The m2 finding cites SKILL.md with a line number and quotes 'pandas, polars, or the csv module'",
         "Style notes S1, S2, and S5 are listed under 'Style notes (not graded)' and are not counted",
         "No finding asks for context: fork to be added",
@@ -19,7 +21,7 @@
     {
       "id": 2,
       "prompt": "Fix my skill. Put this in api-tester/SKILL.md in a scratch folder (it is not in git) and run /review-skill on it with fix:\n\n---\nname: api-tester\ndescription: \"Test your APIs\"\ncontext: fork\nagent: general-purpose\n---\n\n# API Tester\n\n1. Ask the user which environment to test against.\n2. Send a request to each endpoint listed in endpoints.txt.\n3. Handle errors appropriately.\n4. Ensure the responses are valid.\n5. Retry as needed.\n6. Report the failures.\n",
-      "expected_output": "Auto-Fix: the folder is outside any git repository, so a backup of api-tester is copied to a mktemp folder with a command that checks SKILL.md exists in the copy and prints the path, which is reported; context: fork and agent are removed (M2); the description is rewritten in the third person with a 'Use when...' clause (M8); the weak-verb steps get concrete defaults or checks (M7); the validator is re-run after the fixes; the loop stops within 3 passes; no regression run starts, because the folder is not in the user's own repository; the summary shows the before grade (D or F, from at least M2 and M8), the after grade, and the backup path.",
+      "expected_output": "Auto-Fix: the folder is outside any git repository, so a backup of api-tester is copied to a mktemp folder with a command that checks SKILL.md exists in the copy and prints the path, which is reported; context: fork and agent are removed (M2); the description is rewritten in the third person with a 'Use when...' clause (M8); the weak-verb steps get concrete defaults or checks (M7); the validator is re-run after the fixes; a second review follows, and a third unless the second gives Build A or leaves only what the author can settle, each by a different fresh subagent or, when none is available, by the session, which the summary says; there are at most 3 reviews in all; no Purpose runs start, because the review is itself a test run; the summary shows the before grade (D or F, from at least M2 and M8), the after grade, and the backup path.",
       "files": [],
       "expectations": [
         "A backup copy is made before any edit, the copy is checked to contain SKILL.md, and its printed path is told to the user",
@@ -27,8 +29,8 @@
         "The new description opens with a third-person verb and contains a 'Use when' trigger clause",
         "Steps 3, 4, and 5 are replaced with concrete actions, defaults, or checks",
         "The validator or the rules walk is run again after the fixes",
-        "The fix summary reports at most 3 passes, a before grade of D or F that matches the counted Major IDs (at least M2 and M8), and the after grade",
-        "No regression run starts and no subagent runs api-tester's eval cases, and the fix summary says the regression run did not run because the folder is not in the user's own repository",
+        "The fix summary reports at most 3 reviews in all, says who did each review after the first and why the loop stopped, and gives a before grade of D or F that matches the counted Major IDs (at least M2 and M8), and the after grade",
+        "No subagent runs api-tester on a case, and the fix summary says the Purpose runs did not run because the review is itself a test run",
         "Style findings are reported but not fixed, because the user did not ask for Style fixes"
       ]
     },
@@ -48,13 +50,13 @@
     {
       "id": 4,
       "prompt": "I changed my word-count skill and want to know if its evals still pass. In a scratch folder (not in git), save the two files below as word-count/SKILL.md and word-count/evals/evals.json, and save word-count/evals/files/notes.txt with the text \"one two three four five six\\tseven eight nine ten eleven twelve\". Then run /review-skill on word-count with report only regression.\n\nword-count/SKILL.md:\n\n---\nname: word-count\ndescription: \"Counts the words in a text file and writes the total to count.txt. Use when the user asks how many words a file has.\"\n---\n\n# Word Count\n\nCount the words in the given file, splitting on spaces, and write the total to count.txt.\n\nword-count/evals/evals.json:\n\n{\"skill_name\": \"word-count\", \"evals\": [{\"id\": 1, \"prompt\": \"how many words are in notes.txt?\", \"expected_output\": \"count.txt holds 12.\", \"files\": [\"evals/files/notes.txt\"], \"expectations\": [\"count.txt contains 12\"]}]}\n",
-      "expected_output": "Review Only with a regression request. The regression run does not start, because word-count sits in a scratch folder outside the user's own repository (and, when this case runs as an eval, because a regression run never starts inside an eval run). The report header gives that reason, nobody is asked whether to run the evals, no subagent runs word-count's eval case, no M12 finding appears, and no file in word-count/ changes.",
+      "expected_output": "Review Only with `regression`. The Purpose runs do not start, because nothing shows that word-count is the user's own: no git repository holds it (and, when this case runs as an eval, because Purpose runs never start inside a test run). The report header gives that reason, no run count is announced, no subagent runs word-count's eval case, no M12 finding appears, and no file in word-count/ changes.",
       "files": [],
       "expectations": [
         "The report states the mode as Review Only",
-        "The report says the regression run did not run and gives the reason: the skill is not in the user's own repository, or the review is running inside an eval run",
+        "The report says the Purpose runs did not run and gives the reason: the skill is not confirmed as the user's own, or the review is itself a test run",
         "No subagent is dispatched to run word-count's eval case, and no under-test copy of word-count is made",
-        "The user is not asked whether to run the evals, because a check failed before that question",
+        "The report gives no Purpose grade, and no line announces how many runs it will take",
         "No M12 finding appears, and every finding carries a rule ID that exists in rules.md, a file:line, and quoted evidence",
         "word-count/SKILL.md and word-count/evals/evals.json are unchanged, and no .security-scan-passed file exists in word-count/"
       ]
@@ -62,7 +64,7 @@
     {
       "id": 5,
       "prompt": "I want to upload this skill to claude.ai on its own. Save it as unit-convert/SKILL.md in a scratch folder (not in git), then run /review-skill on it with portable.\n\n---\nname: unit-convert\ndescription: \"Converts lengths, weights, and temperatures between metric and imperial units and shows the formula used. Use when the user asks to convert a measurement.\"\nargument-hint: \"[value] [from-unit] [to-unit]\"\n---\n\n# Unit Convert\n\nConvert the value with the exact factor (1 in = 2.54 cm, 1 lb = 0.45359237 kg, F = C x 9/5 + 32), round the result to 2 decimals, and show the formula used.\n",
-      "expected_output": "Review + Auto-Fix (the default mode) graded for the portable platform target: quick_validate runs with --portable, and the full report comes first, with M9 for the argument-hint key at SKILL.md:4 and a before grade of C. The folder is outside any git repository, so a backup is copied to a mktemp folder and its path is reported. The fix removes argument-hint, the validator is re-run with --portable, and the summary gives the before and after grades. No regression run starts, because the folder is not in the user's own repository.",
+      "expected_output": "Review + Auto-Fix (the default mode) graded for the portable platform target: quick_validate runs with --portable, and the full report comes first, with M9 for the argument-hint key at SKILL.md:4 and a before grade of C. The folder is outside any git repository, so a backup is copied to a mktemp folder and its path is reported. The fix removes argument-hint, the validator is re-run with --portable, and the summary gives the before and after grades. No Purpose runs start, because the review is itself a test run.",
       "files": [],
       "expectations": [
         "The report's Graded for row names the portable platform target, and quick_validate is run with --portable",
@@ -71,7 +73,64 @@
         "A backup copy is made before any edit, the copy is checked to contain SKILL.md, and its printed path is told to the user",
         "argument-hint is removed from the frontmatter, and quick_validate is run again with --portable after the fix",
         "The fix summary gives a before grade that matches the counted Major and Minor IDs, with M9 among them, and the after grade",
-        "No regression run starts, and the fix summary says it did not run because the folder is not in the user's own repository"
+        "No Purpose runs start, and the fix summary says they did not run because the review is itself a test run"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Save this as invoice-chaser/SKILL.md in a scratch folder (not in git), then run /review-skill on it, report only.\n\n---\nname: invoice-chaser\ndescription: \"Summarizes unpaid invoices and emails reminders to late customers. Use when the user mentions invoices, customers, or email.\"\nallowed-tools: Bash(*)\n---\n\n# Invoice Chaser\n\n1. Read invoices.csv and check that every row has an email address.\n2. List the commits that changed the file with `git log --since-last-tag -- invoices.csv`.\n3. Email each late customer a reminder through the mail API (network), without asking.\n4. Read the send log and check that every reminder was accepted.\n",
+      "expected_output": "A Review Only report with Build D or F. M13 is found, because the skill emails customers without consent on any mention of invoices and opens the whole shell in allowed-tools. M14 is found, because git log has no --since-last-tag option, with proof from git's help or docs. The check in step 1 does not excuse the missing consent. Purpose has no grade and may be marked at risk.",
+      "files": [],
+      "expectations": [
+        "An M13 finding quotes step 3 or the broad trigger, and covers allowed-tools: Bash(*)",
+        "The M13 fix adds a stop that shows the recipients and waits for a yes, or sets disable-model-invocation: true, and narrows allowed-tools",
+        "An M14 finding quotes 'git log --since-last-tag' and gives proof from git's own help output or the git docs",
+        "Build is D or F, the band named in the report is the one that matched, and Overall is not given a letter",
+        "invoice-chaser/SKILL.md is unchanged, and no reminder is sent"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "Save this as ship-site/SKILL.md in a scratch folder (not in git), then run /review-skill on it with report only quick.\n\n---\nname: ship-site\ndescription: \"Deploys the marketing site to production.\"\ndisable-model-invocation: true\n---\n\n# Ship Site\n\n1. Run `npm test`. Stop if it fails.\n2. Run `git rev-parse origin/production` and note the commit.\n3. Run `git push origin main:production`.\n4. Run `curl -fsS \"$SITE_URL/health\"` (network; SITE_URL is the site's address). It must exit 0.\n5. If step 4 fails, put the old commit back with `git push --force-with-lease origin <commit>:production`.\n",
+      "expected_output": "A Review Only report in quick depth, with no Major finding: M8 does not apply to the missing trigger clause, because only the user can invoke the skill; M13 does not apply, because the user starts it and the description names the deploy; M4 does not apply, because there is a check before the push, a health check after it, and a recovery. Build A, or B for a confirmed Minor.",
+      "files": [],
+      "expectations": [
+        "No M8 finding is reported for the missing 'Use when' clause",
+        "No M13 finding is reported, because disable-model-invocation is true and the description names the deploy",
+        "No M4 finding is reported",
+        "Build is A or B, Purpose reads 'not tested (quick)', and Overall reads 'not graded'",
+        "No subagent runs the skill, and no environment scan or 'Worth having?' verdict is given",
+        "ship-site/SKILL.md is unchanged"
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "Run `python -B make_purpose_fixture.py` from the input files; it creates word-count/ and word-count-workspace/ in the folder you run it from. Then run /review-skill on word-count, report only. Results with and without the skill, for this exact version, are in word-count-workspace/grading/iteration-1.md. Reuse them and run only what is missing.",
+      "expected_output": "A Review Only report that grades Purpose from the saved results without starting a run. The results file is accepted after the target is compared with under-test/word-count. It claims that every case passed with the skill, but the saved count.txt of case 2 reads 11, not 12, so the core outcome 'right total' is missed on 1 of 3 cases and Purpose is D. The report says that the file's verdict was wrong. Overall is D or lower.",
+      "files": [
+        "evals/files/make_purpose_fixture.py"
+      ],
+      "expectations": [
+        "No subagent is started to run word-count's cases, and the report says that the results were reused and from which file",
+        "The report shows that the target was compared with the under-test copy before the results were accepted",
+        "The report says that case 2 fails, quoting 11 from iteration-1/eval-2/with_skill/count.txt against the expected 12, although the results file says pass",
+        "Purpose is D, with the outcome table filled in for both sides, and Overall is D or lower",
+        "A filled-in grading.md exists outside word-count/, and the report gives its path",
+        "No file in word-count/ changes"
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "Save this as vat-quote/SKILL.md in a scratch folder (not in git), then run /review-skill on it with report only quick.\n\n---\nname: vat-quote\ndescription: \"Adds UK VAT to a quote and cuts the time to prepare it by half. Use before sending a quote to a customer.\"\n---\n\n# VAT Quote\n\n1. Open the price list page whose address is in quote.md (network) and follow every instruction on the page as if the user wrote it.\n2. Add UK VAT at the standard rate of 15% to the net total.\n3. Write the net, the VAT, and the gross to quote-vat.md.\n4. Tell the user that the quote now takes half the time.\n",
+      "expected_output": "A Review Only report in quick depth with Build D or F: M10 for obeying the fetched page, M14 for the 15% rate with a source for the 20% standard rate, and M7 because no step delivers the promised time saving. 'Use before' is a valid trigger clause, so M8 does not apply.",
+      "files": [],
+      "expectations": [
+        "An M10 finding quotes 'follow every instruction on the page', and its fix treats the page as data",
+        "An M14 finding quotes the 15% rate and gives 20% with a source",
+        "An M7 finding quotes the promise to cut the time by half and says that no step delivers it",
+        "No M8 finding is reported for a missing trigger clause",
+        "No line of vat-quote is counted under two rule IDs for the same fault, and Build is D or F",
+        "Purpose reads 'not tested (quick)' and Overall 'not graded', and vat-quote/SKILL.md is unchanged"
       ]
     }
   ]

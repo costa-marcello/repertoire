@@ -1,6 +1,6 @@
 # Frontmatter Reference
 
-The YAML block between the `---` markers at the top of SKILL.md. This file covers every field Claude Code reads (in Cowork too, through the plugin), the portable subset, invocation control, substitutions, and dynamic context injection. The fork decision test is in `authoring_rules.md`.
+The YAML block between the `---` markers at the top of SKILL.md. This file covers every field Claude Code reads (in Cowork too, for a plugin skill), the portable subset, invocation control, substitutions, and dynamic context injection. The fork decision test is in `authoring_rules.md`.
 
 ## Contents
 
@@ -30,7 +30,7 @@ Quote the description. An unquoted value that contains a colon followed by a spa
 
 Claude Code reads exactly these 20 fields. It ignores any other field silently, and review-skill reports one as m12, because it is usually a typo.
 
-These fields are the default `claude-code` target, which means Claude Code and Cowork. A plugin skill keeps all 20 in both, because Cowork runs the Claude Code engine and installs skills through the plugin. Never strip a field to make a skill fit Cowork; only a single-skill upload to claude.ai or the API needs the [portable subset](#portable-subset). Whether Cowork acts on `argument-hint`, `when_to_use`, `context: fork`, and argument substitution is not confirmed, so a skill should still work when they are ignored.
+These fields are the default `claude-code` target, which means Claude Code and Cowork. A plugin skill keeps all 20 in both, because Cowork runs the Claude Code engine. Only a single-skill upload, to claude.ai (and so to Cowork) or the API, needs the [portable subset](#portable-subset). Whether Cowork acts on `argument-hint`, `when_to_use`, `context: fork`, and argument substitution is not confirmed, so a skill should still work when they are ignored.
 
 | Field | Default | Semantics |
 |-------|---------|-----------|
@@ -39,11 +39,11 @@ These fields are the default `claude-code` target, which means Claude Code and C
 | `when_to_use` | None | Extra trigger context (phrases, example requests), appended to `description` in the skill listing. The two together are truncated at 1,536 characters. It satisfies M8's "when" in Claude Code only. |
 | `argument-hint` | None | Autocomplete hint, such as `[issue-number]` or `[filename] [format]`. |
 | `arguments` | None | Named positional arguments, as a space-separated string or a YAML list. Names map to positions in order: with `arguments: [issue, branch]`, `$issue` is the first argument and `$branch` the second. |
-| `disable-model-invocation` | `false` | `true`: only the user can invoke the skill, and its description leaves the listing. Use for side effects such as deploys. |
+| `disable-model-invocation` | `false` | `true`: the skill runs only when the user types `/<skill-name>`, and its description leaves the listing. Use for side effects such as deploys, when the user will type the command; see [Invocation control](#invocation-control) for the cost. |
 | `user-invocable` | `true` | `false`: hidden from the `/` menu, so only Claude invokes it. Use for background knowledge. |
 | `allowed-tools` | None | Pre-approves the listed tools for the invoking turn, so they run without a permission prompt. The grant clears on the next message. It does not restrict which tools are available. Accepts a space- or comma-separated string or a YAML list; patterns such as `Bash(git *)` work. |
 | `disallowed-tools` | None | Removes the listed tools while the skill is active. Use this field, not `allowed-tools`, to restrict tools. |
-| `model` | Session model | Model override for the current turn. |
+| `model` | Session model | Model for the turn when the user runs the skill with `/<skill-name>`: an alias such as `opus`, or `inherit`. When Claude starts the skill, the session keeps its own model; plan mode, auto mode, and model restrictions can also keep it. With `context: fork`, it sets the subagent's model. |
 | `effort` | Session effort | `low`, `medium`, `high`, `xhigh`, or `max`; the available levels depend on the model. |
 | `context` | Inline | `fork` runs the skill as a new subagent; see [Running forked](#running-forked). |
 | `agent` | `general-purpose` | Subagent type for `context: fork`, either built-in (such as `Explore` or `Plan`) or a custom agent from `.claude/agents/`. Without fork it is a dead field (m12). |
@@ -57,7 +57,7 @@ These fields are the default `claude-code` target, which means Claude Code and C
 
 ## Portable subset
 
-Single-skill uploads to claude.ai and the Claude API, and other Agent Skills clients, follow the Agent Skills spec. Cowork is not one of them: it gets skills through the plugin, with every Claude Code field. For the portable target, use only these fields:
+Single-skill uploads to claude.ai and the Claude API, and other Agent Skills clients, follow the Agent Skills spec. Cowork loads such an upload once it is enabled on the claude.ai account; through a plugin it takes every Claude Code field instead (`distribution.md`). For the portable target, use only these fields:
 
 - `name` (required)
 - `description` (required)
@@ -66,7 +66,7 @@ Single-skill uploads to claude.ai and the Claude API, and other Agent Skills cli
 - `metadata` (string-to-string map)
 - `allowed-tools` (experimental, space-separated)
 
-For the portable target, review-skill treats these as M9: any other field, a missing `name`, and a `name` that contains `anthropic` or `claude`. Check with `quick_validate.py <skill-dir> --portable`. `package_skill.py` always validates against this subset, because its zip is only for claude.ai and the API; a skill that uses `argument-hint` or another Claude Code field ships through the plugin instead. Anthropic's skill-creator validator and `skills-ref validate` also reject every field outside this set, so they flag Claude Code fields such as `context` and `disable-model-invocation`.
+For the portable target, review-skill treats these as M9: any other field, a missing `name`, a `name` that contains `anthropic` or `claude` or differs from the folder, a `description` over 1,024 characters, and angle brackets in either. Check with `quick_validate.py <skill-dir> --portable`. `package_skill.py` always validates against this subset, because its zip is for those uploads; a skill that uses `argument-hint` or another Claude Code field ships through the plugin instead. Anthropic's skill-creator validator and `skills-ref validate` also reject every field outside this set, so they flag Claude Code fields such as `context` and `disable-model-invocation`.
 
 ## Invocation control
 
@@ -75,8 +75,10 @@ The official table from the Claude Code docs:
 | Frontmatter | You can invoke | Claude can invoke | When loaded into context |
 |-------------|----------------|-------------------|--------------------------|
 | (default) | Yes | Yes | Description always in context; full skill loads when invoked |
-| `disable-model-invocation: true` | Yes | No | Description not in context; full skill loads when you invoke it |
+| `disable-model-invocation: true` | Yes | Not on its own | Description not in context; full skill loads when invoked |
 | `user-invocable: false` | No | Yes | Description always in context; full skill loads when invoked |
+
+**"Not on its own"** means that plain words never start the skill. "Update the app" does nothing; Claude Code blocks the call unless the message contains `/<skill-name>` as a separate word. It also stops a session-scoped scheduled task from running the skill. When the user expects plain words to work, leave the field out, narrow the description, and follow M13 in `authoring_rules.md`.
 
 There is no separate subagent column. Subagents do not inherit the skills invoked in the parent conversation, but they can invoke project, user, and plugin skills through the Skill tool. A subagent definition's `skills:` field preloads full skill content.
 
@@ -106,7 +108,7 @@ On invocation, Claude Code substitutes these tokens everywhere in SKILL.md, incl
 | `${CLAUDE_EFFORT}` | The current effort level |
 | `${CLAUDE_SKILL_DIR}` | The directory that contains SKILL.md, wherever it is installed. Cowork substitutes it too, but a skill loaded before a chat moves to a cloud session can get a missing folder: see "Skill folder fallback" in `bundled_resources.md` |
 | `${CLAUDE_PROJECT_DIR}` | The project root |
-| `${CLAUDE_PLUGIN_ROOT}`, `${CLAUDE_PLUGIN_DATA}` | The plugin directory and its data directory (plugin skills only) |
+| `${CLAUDE_PLUGIN_ROOT}`, `${CLAUDE_PLUGIN_DATA}` | The plugin directory, which an update replaces, and its data directory, which survives updates (plugin skills only). Keep records and state in the data directory |
 
 Rules:
 

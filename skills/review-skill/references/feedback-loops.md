@@ -1,16 +1,18 @@
 # Feedback Loops (M4)
 
-How to check a skill's workflows for M4: a workflow that deletes, overwrites, publishes, or migrates, or that has 5 or more steps, needs a check before the irreversible step and a final verification.
+What a check and a way back look like for each kind of work. When they are required, and how serious a gap is, stands in `rules.md` under M4 and m17. Whether the user agreed to the action is a separate question, M13.
 
-## When M4 applies
+## What fits each workflow
 
-| Workflow | Needs a check |
-|----------|---------------|
-| Fewer than 5 steps that only read | No |
-| 5 or more steps | Yes: at least one check, and a final verification |
-| Deletes, overwrites, or moves files | Yes: before the step |
-| Publishes, pushes, releases, or sends | Yes: before the step |
-| Migrates data or schemas | Yes: a dry run or validation first |
+| Workflow | Before each irreversible step | After the last step | Way back |
+|----------|-------------------------------|---------------------|----------|
+| Only reads, or writes only new files, with any number of steps | not needed | advisory | not needed |
+| Deletes, overwrites, moves, or edits files in bulk | listing, diff, or validator | re-read or test the result | version control, or a backup |
+| Publishes, pushes, releases, or sends | tests or dry run, plus the exact content and target | confirm it arrived, once and in the right place | one line: how to retract it, or "cannot be undone" |
+| Migrates data or schemas | dry run or validation | compare counts or run the app's checks | the restore or down-migration command |
+| Updates or restarts a live service | config check, and the current version noted | health check | the command that puts the old version back |
+
+A check after the step never replaces the one before it, and the one before never replaces the final check: the first stops damage, the second finds what slipped through.
 
 ## What counts as a check
 
@@ -43,7 +45,7 @@ Plan, validate, execute for batch or destructive work:
 3. Apply the plan only after step 2 passes, then run `python scripts/verify.py` on the result.
 ```
 
-A progress checklist for long workflows, which Claude copies and ticks off:
+A progress checklist for a long workflow (good practice, not an M4 requirement on its own), which Claude copies and ticks off:
 
 ```text
 Task progress:
@@ -58,10 +60,8 @@ Task progress:
 
 - "Edit the XML, then pack." No validation before packing.
 - "Make all changes, then verify at the end" on a destructive step: the check comes after the damage.
+- "Run the tests, then deploy" with nothing after the deploy: nobody learns that it failed.
+- A live service restarted with no health check, or with no way back when the check fails.
 - A plan that is executed without being validated.
-- Multi-file changes with no intermediate check.
-- A loop with no exit condition: "fix and re-run" needs a limit or a pass condition.
-
-## Fix
-
-Add a validate-fix-repeat loop before the irreversible step, a final verification, and an explicit limit or pass condition for any loop.
+- Bulk edits of existing files with no check before the first.
+- A loop with no exit condition: "fix and re-run" needs a limit or a pass condition (M7).

@@ -2,6 +2,50 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- review-skill also says whether a skill is worth having (keep, improve, merge or remove), from a read-only look at what else is installed
+- review-skill reports say what it takes to reach an overall A
+- New graded rules M13, M14, m16 and m17, and a `local` target for a skill meant only for Claude Code (`--local` in create-skill's validator)
+- create-skill's validator now points out unchecked destructive commands, open shell access, hidden errors in PowerShell, placeholder or broken test cases, and broken links to any bundled file
+- review-skill flags wrong facts and rates, promises that no step delivers, skills that obey text they fetch, unsafe download-and-run steps, and model versions where an alias works
+- create-skill first checks that a skill is needed and settles the 3-5 outcomes it must deliver, can measure triggering with `claude plugin eval`, and has a guide for skills that run steps on a live system
+- research writes company briefs and comparisons, lists official sources for the UK, EU, US, Canada and Australia, and runs one follow-up round on what is still open
+- claudia-md backs files up before editing, finds conflicts with `~/.claude/rules/`, and suggests a hook, a deny rule or a skill where one would work better than a rule
+- skill-matchmaker searches GitHub as well as skills.sh, looks at your project to see what you need, and shows which needs each skill meets or misses
+
+### Changed
+- **BREAKING**: review-skill gives three grades instead of one. Build is how well the skill is made, Purpose is whether it does what it promises better than no skill, and Overall is the lower of the two. A skill whose Purpose was not tested gets no overall grade
+- **BREAKING**: review-skill runs the skill's test cases by default, with and without the skill, on 3 to 5 cases and at most 12 test runs, or 18 when it also fixes. This takes more time and tokens: add `quick` to grade Build only, `max <n>` to set a limit, or `regression` to run every case. It asks first when the skill may not be yours
+- **BREAKING**: A Build A now needs no definitive Minor finding and at most one judgement-based one, and size, destructive steps and spec limits are graded differently, so a skill's grade can change without an edit
+- **BREAKING**: Renamed find-skills to skill-matchmaker. Run it as `/repertoire:skill-matchmaker`. If you installed find-skills on its own, remove it and add skill-matchmaker
+- **BREAKING**: research sends only the agents a question needs (none for a narrow question, 2-4 for a comparison or a company, 4-6 for a broad one, up to 10 with `--deep`) instead of 6-10 every time, and its report takes its shape from the question. The prompting report type is gone
+- research opens the cited page for each claim its answer rests on and for every price, date, statistic and quotation, and cuts or marks what it cannot confirm. It searches with Keenable first, asks Parallel Search for a few second opinions, and uses the built-in search last. `--quick` sends at most 2 agents
+- create-skill says how many test runs to expect and keeps them few: about 7 for a small skill, with each test case run once with and once without it, and repeats only for a failed or close result. Add `max <n>` to set a limit, or take the full check (three runs a side, on several models) for a skill that will be published or run on a live system
+- create-skill tests live-system skills for a crash halfway, with the old files already gone, explains that `disable-model-invocation: true` also stops plain requests, and passes its results to review-skill, which reuses them when the skill has not changed
+- Test runs started by create-skill and review-skill never install, update, restart or delete anything outside their own folder, and stop where a person's approval is needed
+- claudia-md scores a file on what Claude could not find in the repo, keeps the meaning of every rule, asks instead of inventing a reason, and leaves rules you load on purpose where they are
+- readme-md runs safe local examples, checks who owns a package name, keeps your wording, lists the claims it can't confirm, asks before large removals, and leaves out secrets and unsupported claims. Its templates are shorter and cover help and maintainers
+- skill-matchmaker reads every file of a candidate, rejects unsafe ones, says when none is good enough, and asks before installing
+- review-skill and create-skill now finish the same way: a review finds every issue, all are fixed in one go, and a fresh subagent reviews the result. They stop at an overall A, or after 3 reviews in review-skill and 2 in create-skill, with a different subagent each time
+
+### Removed
+- **BREAKING**: Removed the ui-craft skill
+- **BREAKING**: Removed research's Python script, and with it the `OPENAI_API_KEY` and `XAI_API_KEY` support. Reddit and X now come through Keenable or Parallel Search, without keys
+- **BREAKING**: Removed CCPM search and install, because its registry no longer responds
+
+### Fixed
+- Fixed review-skill giving an automatic F for a missing description in Claude Code, where it is optional, and marking down user-only skills for a description without triggers
+- Fixed create-skill's validator rejecting trigger clauses such as "Use before committing"
+- Fixed create-skill not starting when you ask it to repair a skill
+- Fixed create-skill saying that Cowork loads skills only from a plugin: a skill uploaded and enabled on claude.ai loads there too
+- Fixed create-skill keeping no results when it runs a test case itself, without subagents
+- Fixed review-skill refusing to test your own skill when the session started in another folder
+- Fixed claudia-md creating a subdirectory CLAUDE.md that hid the AGENTS.md next to it
+- Fixed readme-md missing READMEs in `.github/` and `docs/`, and assuming an MIT badge
+- Fixed the skill finder saying that `/plugin install` asks for confirmation
+
 ## [0.14.0] - 2026-10-20
 
 ### Changed

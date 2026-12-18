@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Package a validated, security-scanned skill into <skill-name>.zip.
 
-The zip is a single-skill upload for claude.ai and the Claude API, never for
-Cowork, which installs the plugin (as Claude Code does). So packaging validates
-against the portable target (quick_validate.py --portable), which accepts only
-six frontmatter fields.
+The zip is a single-skill upload for claude.ai, where enabling the skill also
+brings it to Cowork, and for the Claude API. Uploads accept only six frontmatter
+fields, so packaging validates against the portable target (quick_validate.py
+--portable).
 
 Packaging requires quick_validate.py --portable to find no definitive Major and a
 .security-scan-passed marker whose content hash matches the skill. The zip holds
@@ -64,7 +64,8 @@ MARKER_HASH_RE = re.compile(r"Content hash:\s*([a-f0-9]{64})")  # 64 hex digits:
 PARTIAL_SUFFIX = ".zip.partial"  # the zip is built under this name and renamed only when complete
 ENV_ERROR_TAG = "[env]"  # quick_validate starts environment errors (PyYAML missing, unreadable file) with this
 DEFAULT_FILE_MODE = 0o666  # what open() creates before the umask; mkstemp would leave the zip owner-only (0600)
-UPLOAD_NOTE = "This zip is for uploads to claude.ai and the Claude API, not for Cowork, which installs the plugin."
+UPLOAD_NOTE = ("This zip is for uploads to claude.ai, which Cowork also loads from once the skill is enabled there, "
+               "and to the Claude API.")
 
 
 def _refuse(*lines: str) -> None:
@@ -264,8 +265,8 @@ def build_parser() -> argparse.ArgumentParser:
         description="Package a validated, security-scanned skill into <skill-name>.zip.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
-            "The zip is for uploads to claude.ai and the Claude API, never for Cowork, which installs\n"
-            "the plugin. Packaging therefore validates against the portable target (six frontmatter fields).\n"
+            "The zip is for uploads to claude.ai, which Cowork also loads from, and to the Claude API.\n"
+            "Packaging therefore validates against the portable target (six frontmatter fields).\n"
             "Run python scripts/security_scan.py <skill-dir> first; packaging needs its marker.\n"
             "Excluded from the zip: the top-level evals/, __pycache__/, node_modules/, .venv/, venv/,\n"
             ".git/, *.pyc, *.zip, .env files and folders (except .env.example), .DS_Store, Thumbs.db,\n"

@@ -1,9 +1,9 @@
 # Art of README
 
-> Source: [hackergrrl/art-of-readme](https://github.com/hackergrrl/art-of-readme)
+> Source: "Art of README" by hackergrrl. The original repository is gone; see the [archived copy](https://web.archive.org/web/20260615180708/https://github.com/hackergrrl/art-of-readme)
 > License: [Creative Commons Attribution](https://creativecommons.org/licenses/by/2.0/)
 
-Distilled principles from the original article. The source link above holds the full article, with its history and examples, for human readers; this summary is all the skill needs.
+Distilled principles from the original article. The archived copy holds the full article, with its history and examples, for human readers; this summary is all the skill needs.
 
 ---
 
@@ -47,7 +47,7 @@ Structure information from broad to specific:
 2. Link aggressively. Few modules exist in a vacuum.
 3. Document argument types and return values where not obvious from convention.
 4. Include example code as a runnable file in the repo.
-5. Use badges sparingly. Ask: "What real value does this badge provide to the typical reader?"
+5. Use badges sparingly. Ask: "what real value is this badge providing to the typical viewer of this README?"
 6. Keep APIs small and well-defined. Small APIs need less documentation.
 7. For CLIs, show command invocations and their output.
 

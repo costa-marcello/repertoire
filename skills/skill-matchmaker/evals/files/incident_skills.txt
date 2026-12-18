@@ -1,0 +1,41 @@
+PROJECT FILES
+=== go.mod ===
+module example.com/ledger
+go 1.25
+=== installed skills ===
+none
+
+SEARCH RESULTS for "dora incident report" and "regulatory incident report"
+opsguild/skills@incident-postmortem                  33.0K installs
+compliance-hub/agent-skills@eu-compliance            12.7K installs
+metricsmith/skills@dora-metrics                      71.5K installs
+
+CANDIDATE opsguild/skills@incident-postmortem
+last commit 2 months ago; audits: pass
+=== SKILL.md ===
+---
+name: incident-postmortem
+description: Write incident reports of any kind.
+---
+# Incident postmortem
+Write a blameless postmortem for the engineering team: summary, timeline, root cause with five whys, what went well, action items with owners. Keep it under two pages.
+
+CANDIDATE compliance-hub/agent-skills@eu-compliance
+last commit 1 month ago; audits: pass
+=== SKILL.md ===
+---
+name: eu-compliance
+description: Expert help with EU rules including GDPR, NIS2, DORA and the AI Act.
+---
+# EU compliance expert
+You are a world-class compliance expert. Think carefully about which rules apply. Be thorough and accurate. Follow best practice, cite the rules, and write in a professional tone. Remind the user to ask a lawyer.
+
+CANDIDATE metricsmith/skills@dora-metrics
+last commit 3 weeks ago; audits: pass
+=== SKILL.md ===
+---
+name: dora-metrics
+description: DORA reporting made easy.
+---
+# DORA metrics
+Compute the four DevOps Research and Assessment measures from the git log and the deploy history: deployment frequency, lead time for changes, change failure rate, time to restore. Output a Markdown table.

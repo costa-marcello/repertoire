@@ -1,51 +1,32 @@
 # Personal Project README Template
 
-Use this template for side projects, portfolio pieces, and experiments.
-Balance between documenting for future-you and showcasing for others.
+For side projects, portfolio pieces, and experiments. Delete every section with nothing real
+to say. Why it was built, what was learned, and future ideas come only from the user.
 
 ---
 
 # [Project Name]
 
-[One-line description]
+[What it does, and the problem it solves]
 
-[Screenshot or demo GIF if visual]
-
-## What This Does
-
-[2-3 sentences explaining what it does and why you built it. Be specific about the problem it solves for you.]
-
-## Demo
-
-[Link to live demo, video, or screenshots]
-
-## Tech Stack
-
-- **[Category]**: [Technology] - [brief why you chose it]
-- **[Category]**: [Technology]
+[Screenshot, GIF, or link to a live demo, if one exists]
 
 ## Getting Started
 
+[Requirements, from the manifest]
+
 ```bash
-[Clone and run commands]
+[Commands to run it]
 ```
 
 ## How It Works
 
-[Brief explanation of the interesting parts - architecture, algorithms, or techniques worth noting. This is useful for portfolio viewers and future-you.]
+[The parts worth a reader's time: the approach, the main technologies, an interesting problem]
 
 ## What I Learned
 
-[Key takeaways from building this. Good for portfolios and personal reference.]
-
-- [Learning 1]
-- [Learning 2]
-
-## Future Ideas
-
-- [ ] [Thing you might add]
-- [ ] [Improvement you're considering]
+[The user's own words]
 
 ## License
 
-[License if you want one, or just "Personal project" if not sharing]
+[License name, if the project has one]

@@ -1,192 +1,82 @@
 # Output Format
 
+<!-- The report's shape by type, its footer, the closing offer, and saving it as a file -->
+
 ## Contents
 
-1. [Source Weighting](#source-weighting)
-2. [Report Template](#report-template)
-3. [Official Section Template](#official-section-template)
-4. [Cross-Reference Table](#cross-reference-table)
-5. [Stats Footer](#stats-footer)
-6. [Invitation](#invitation)
-7. [Saving the Report](#saving-the-report)
+1. [Every report](#every-report)
+2. [Body by type](#body-by-type)
+3. [Footer](#footer)
+4. [Closing offer](#closing-offer)
+5. [Saving the report](#saving-the-report)
 
-<!-- Template for the two-sided research report produced by the research skill,
-     its closing invitation, and how to save it as a file -->
-
-## Source Weighting
-
-Phase 4 of SKILL.md weights the sources this way in the synthesis:
-
-| Source | Weight | Why |
-|--------|--------|-----|
-| Reddit (from script) | HIGHEST | Real upvotes + comments = proven engagement |
-| X (from script) | HIGHEST | Real likes + reposts = proven engagement |
-| HN / Lobsters | HIGH | Voting system = community curation |
-| Official docs | HIGH | Authoritative, primary source |
-| Academic papers | HIGH | Peer-reviewed |
-| Industry publications | MEDIUM | Expert but potentially biased |
-| Expert blogs | MEDIUM-LOW | Individual perspective |
-| Misc community | MEDIUM-LOW | Volume varies |
-
-Reddit threads and X, Bluesky, Threads or LinkedIn posts that a subagent found, because the script did not cover them, lack the script's verified metrics: weight them as misc community. Weight YouTube reviews and buyer reviews (TrustRadius, Gartner Peer Insights, G2, Capterra) as misc community too.
-
-## Report Template
+## Every report
 
 ```
-## Research Report: {TOPIC}
+## {Topic}
 
-**Answer:** [two or three sentences that answer the brief's purpose: the strongest evidence and its main caveat]
+**Answer:** {two to four sentences that answer the brief's purpose, with the
+main caveat, and a link beside every figure, caveats included}
 
-### What the Community Says
+{Body by type}
 
-[Synthesis of Reddit/X engagement data + HN + forums + community discussions]
+**Still open:** {conflicts not settled, gaps, and claims that rest on a search
+excerpt only. Leave this out when there are none}
 
-#### Reddit & X (with engagement metrics)
-[From Python script — these have real upvotes, likes, reposts]
-
-#### Broader Community (Reddit, social posts, HN, forums, reviews, video)
-[From community subagents C1-C5]
+{Footer}
 ```
 
-### Community Section by QUERY_TYPE
+- **Link each claim where it stands,** in the opening answer too: `Choose A if you print daily: it costs 2p a page ([maker's price list](https://example.org/a-prices), 3 May 2026) against 5p for B ([lab test](https://example.com/b-test), 9 June 2026). It is slower, at 20 pages a minute ([lab test](https://example.com/a-test), 9 June 2026).` One link never covers a figure from another page, and "same page" is not a link. Link the page that says it, never a home page or a search page. Write "undated" when the page has no date.
+- **Say what kind of source it is** when that changes how far to trust it: "the maker says", "an independent test of 12 models found", "three owners reported".
+- **Keep it short:** about 300 words for a narrow question, 500 for a comparison, a recommendation or a company, and at most 900 for a broad one or `--deep`, not counting the brief, the links and the footer. Cut a finding that does not help the user's purpose, and never pad a section to fill the shape.
 
-**RECOMMENDATIONS:**
-```
-Most Mentioned:
-1. [Name] — mentioned {n}x (r/{sub}, HN, {forum}, @{handle})
-2. [Name] — mentioned {n}x (sources)
-3. [Name] — mentioned {n}x (sources)
-...
+## Body by type
 
-Notable mentions: [items with 1-2 mentions]
-```
+**RECOMMENDATION:** the pick and why it fits the brief, then two or three alternatives with the case in which each one wins, then what people who use them complain about. How often each came up is support, not the ranking.
 
-**NEWS:**
-```
-Key developments the community is discussing:
-- [Event/news] — sentiment: [positive/mixed/negative], discussed on [sources]
-- [Event/news] — sentiment: [...], discussed on [sources]
+**COMPARISON:** one table with the same criteria for every option, each finding linked, and "not found" where there is none. Then who should choose which.
 
-Community temperature: [overall sentiment summary]
-```
+| | {Option A} | {Option B} |
+|---|---|---|
+| {criterion from the brief} | {finding, linked} | {finding, linked} |
 
-**PROMPTING:**
-```
-Techniques the community recommends:
-1. [Technique] — shared by [n] sources, example: "[brief example]"
-2. [Technique] — shared by [n] sources
-3. [Technique] — shared by [n] sources
+**COMPANY:** only the fields the brief needs, each with a date and a link: what it does and for whom, size and ownership, latest results, leadership, recent changes, the plans and risks it states itself, what customers and staff say. Give the year of every figure. Check that every source is about the right organisation, because names repeat.
 
-Prompt format consensus: [JSON / structured / natural language / keywords]
-```
+**NEWS:** what changed, newest first, with dates. Keep announced, adopted and in effect apart. Then what it means for the user, and how people reacted if the brief asks.
 
-**GENERAL:**
-```
-Key themes in community discussion:
-- [Theme 1]: [2-sentence synthesis with source attribution]
-- [Theme 2]: [2-sentence synthesis]
-- [Theme 3]: [2-sentence synthesis]
-```
+**GENERAL:** a heading for each sub-question, with its answer first.
 
-## Official Section Template
+When official sources and people's experience both bear on the question, show them apart and say where they differ:
+
+| Point | Official or published | What people report |
+|-------|-----------------------|--------------------|
+| {aspect} | {linked} | {linked} |
+
+## Footer
+
+Real counts only:
 
 ```
-### What the Official Sources Say
-
-[Synthesis of docs, papers, publications, institutional reports from O1-O5]
+Period: {from} to {today}. Sources cited: {n}; pages opened to check claims: {n}.
+Agents: {n of n reported, or "none"}. Models: {agents' model and effort; who wrote the report}.
+Search: {tool, and any switch or second opinion, with the reason}.
 ```
 
-**All QUERY_TYPEs:**
-```
-Key findings from authoritative sources:
+When the built-in search was the main tool, add: "Connect Keenable or Parallel Search to include Reddit and social posts: see `references/search-setup.md` in the research skill."
 
-- **[Source/Organization]**: [key finding or position] ([authority level])
-- **[Source/Organization]**: [key finding] ([authority level])
-- **[Source/Organization]**: [key finding] ([authority level])
+## Closing offer
 
-Recent official changes:
-- [Change/update with date and source]
-```
+One line: "I can go deeper on any point, check for something newer, or save this as Markdown, Word, PowerPoint, Excel or a web page." Then wait.
 
-## Cross-Reference Table
+## Saving the report
 
-```
-### Where They Agree & Disagree
-
-| Topic | Community View | Official Position | Status |
-|-------|---------------|-------------------|--------|
-| [aspect 1] | [what community says] | [what officials say] | Aligned / Divergent / Gap |
-| [aspect 2] | [...] | [...] | [...] |
-| [aspect 3] | [...] | [...] | [...] |
-```
-
-Status definitions:
-- **Aligned**: Community sentiment matches official position
-- **Divergent**: Community and official sources disagree
-- **Gap**: One side has information the other lacks
-
-## Stats Footer
-
-Use real numbers from the research. The `Models` and `Search backend` lines are always present. The `Search backend` line names `SEARCH_BACKEND` from SKILL.md, the backends skipped before it, and any agent that switched to a fallback mid-run.
-
-```
----
-{AGENTS_LINE}
-├─ Reddit: {n} threads | {upvotes} upvotes | {comments} comments
-├─ X: {n} posts | {likes} likes | {reposts} reposts
-├─ Community web: {n} sources (Reddit, social posts, HN, forums, reviews, video)
-├─ Official web: {n} sources (docs, papers, reports)
-├─ Agents dispatched: {total} ({C}C + {O}O)
-├─ Models: {MODELS}
-├─ Search backend: {SEARCH_BACKEND}
-└─ Cross-reference: {agree} aligned, {disagree} divergent, {gaps} gaps
-```
-
-`{AGENTS_LINE}` is `All agents reported back!` when every agent reported, else it counts the failures, as in `7 of 8 agents reported back; 1 agent failed (C4)`.
-
-`{MODELS}` names the model each agent reported on its "Model" line, with the effort level passed in its Agent call, then who wrote the synthesis, as set in `model-routing.md`. When a report says `not stated`, name the model passed instead. Write effort levels as the names passed (`medium`, `high`, `xhigh`), never as a number an agent's environment shows. Add `user's choice` when the user picked the setting, or `Fable asked for, Opus ran` when `MODEL_CHOICE` named Fable, and name any agent that ran on another model. For example:
-- `agents Sonnet 5.5 (high); synthesis by the lead, Opus 5.5`
-- `agents Sonnet 5.5 (xhigh); synthesis Opus 5.5 (xhigh)`
-- `agents Opus 5.5 (medium, user's choice); synthesis by the lead, Opus 5.5`
-- `agents Opus 5.5 (medium, Fable asked for, Opus ran); synthesis by the lead, Sonnet 5.5`
-- `agents Sonnet 5.5 (high), except O2 on Haiku 5.5; synthesis by the lead, Sonnet 5.5`
-- `agents Sonnet 5.5 (high, requested model could not be applied); synthesis by the lead, Opus 5.5`
-- `the session's model for all (the Agent tool here takes no model or effort); synthesis by the lead`
-
-`{SEARCH_BACKEND}` reads `<backend> (skipped <backend>: <reason>, ...; fallback: <switches, or none>)`. The `skipped` part lists each earlier backend in the chain with its reason (`not connected`, `rate-limited`, `out of credits`, or `error`), and is left out when Parallel Search answered. For example:
-- `Parallel Search (fallback: none)`
-- `Parallel Search (fallback: C3 and O2 switched to Keenable after rate limits)`
-- `Keenable (skipped Parallel Search: not connected; fallback: none)`
-- `Keenable (skipped Parallel Search: rate-limited; fallback: O2 switched to WebSearch + WebFetch)`
-- `WebSearch + WebFetch (skipped Parallel Search: rate-limited, Keenable: not connected; fallback: none)`
-
-When the run used WebSearch + WebFetch, as the backend or as any agent's fallback, add one line under the footer: `Better search, Reddit and X included: connect Parallel Search or Keenable, see references/search-setup.md in the research skill.`
-
-Drop the Reddit line when the script did not cover Reddit, and the X line when it did not cover X. In web-only mode (no API keys) both lines go, and the agents' Reddit and X findings stay in the community section.
-
-## Invitation
-
-Every query type ends with the same invitation:
-```
----
-Want to go further? I can dig deeper on a finding, compare two options, or
-check for anything newer on {TOPIC}. Or I can save this report as a file:
-Markdown, Word, PowerPoint, Excel (the sources and the cross-reference table),
-or a web page.
-```
-
-Then wait for the user. A request for a prompt, like any other follow-up, is answered from the research (see `context-memory.md`).
-
-## Saving the Report
-
-Write a file only in the format the user picks, and say where it went: in Cowork, the outputs folder; elsewhere, the current working folder. Name it `research-<topic slug>-<YYYY-MM-DD>` with the format's extension, adding `-2`, `-3` and so on if that name exists. Change the layout, never the findings.
+Write a file only in the format the user picks, then say where it is: the outputs folder in Cowork, the current folder elsewhere. Name it `research-<topic>-<YYYY-MM-DD>`, adding `-2` rather than overwriting. Keep the findings and links as shown.
 
 | Format | How |
 |--------|-----|
-| Markdown | Write the report as displayed to a `.md` file |
-| Word | Use the host's Word document skill (`.docx`), with the report's sections as headings |
-| PowerPoint | Use the host's PowerPoint skill (`.pptx`): one slide for the answer, one per section, one for the cross-reference table |
-| Excel | Use the host's spreadsheet skill (`.xlsx`): one sheet listing each source the agents reported (title, URL, date, community or official, agent, tier), one with the cross-reference table |
-| Web page | Use the Artifact tool when the session has it, else write an `.html` file |
+| Markdown | The report as displayed |
+| Word, PowerPoint | The host's document or slides skill |
+| Excel | The host's spreadsheet skill: one sheet of sources (title, publisher, link, date, kind), and one for any table |
+| Web page | An `.html` file |
 
-The Word, PowerPoint and Excel skills are Anthropic's document skills, which Cowork includes and Claude Code has when signed in with a claude.ai account. When the one a format needs is not available, say so and offer Markdown instead, or a `.csv` file for the Excel content.
+When the skill a format needs is missing, say so and offer Markdown, or `.csv` in place of Excel.

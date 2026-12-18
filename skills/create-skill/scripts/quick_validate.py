@@ -7,10 +7,11 @@ heuristic leads as "check" lines. Every check is read-only.
 The default target is Claude Code and Cowork: a plugin skill that may use every
 Claude Code frontmatter field. --portable grades a single-skill upload to
 claude.ai or the Claude API, which accepts only six frontmatter fields. M11
-(Breaks in Cowork) applies to both targets.
+(Breaks in Cowork) applies to both. --local grades a skill meant only for Claude
+Code, so of M11 only the own-install-path check applies, and m11 does not.
 
 Usage:
-    python scripts/quick_validate.py <skill-dir> [--portable]
+    python scripts/quick_validate.py <skill-dir> [--portable | --local]
 
 Output, one line per finding, then a summary line:
     [<ID>] <major|minor|style> <definitive|check> <file>:<line> <message>
@@ -39,6 +40,7 @@ import unicodedata
 from bisect import bisect_right
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import unquote
 
 try:
     import yaml
@@ -63,7 +65,8 @@ SKILL_FILE = "SKILL.md"
 # Output order: rule IDs in the order rules.md lists them.
 RULE_ORDER = (
     "F", "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "M10", "M11", "M12",
-    "m1", "m2", "m3", "m4", "m9", "m10", "m11", "m12", "m13", "m14", "m15",
+    "M13", "M14",
+    "m1", "m2", "m3", "m4", "m9", "m10", "m11", "m12", "m13", "m14", "m15", "m16", "m17",
     "S1", "S2", "S3", "S4", "S5", "S6", "S7",
 )
 _RULE_RANK = {rule_id: rank for rank, rule_id in enumerate(RULE_ORDER)}
@@ -72,11 +75,12 @@ _CONFIDENCE_RANK = {DEFINITIVE: 0, CHECK: 1}
 
 # --- Thresholds (each mirrors a number in rules.md) -------------------------
 
-MAX_SKILL_LINES = 500  # M1: Anthropic's and the spec's ceiling for SKILL.md
-STYLE_MAX_LINES = 400  # S3: house target that leaves headroom under the M1 ceiling
-STYLE_MAX_CHARS = 20000  # S3: about 5k tokens at roughly 4 characters per token, counted with LF endings
+MAX_SKILL_LINES = 500  # m16: Anthropic's and the spec's advice for SKILL.md
+MAX_SKILL_CHARS = 20000  # m16: the spec's 5k tokens at roughly 4 characters per token, counted with LF endings
+HUGE_SKILL_CHARS = 40000  # M1: about 10k tokens, twice what Claude Code keeps after compaction
+STYLE_MAX_LINES = 400  # S3: house target that leaves headroom under the m16 limit
 MAX_NAME_LENGTH = 64  # M9: Agent Skills spec limit for name
-MAX_DESCRIPTION_LENGTH = 1024  # M9: spec limit for description
+MAX_DESCRIPTION_LENGTH = 1024  # spec limit for description: M9 (portable), else m12
 MAX_LISTING_LENGTH = 1536  # m12: Claude Code truncates description + when_to_use here
 MAX_COMPATIBILITY_LENGTH = 500  # M9 (portable): spec limit for compatibility
 REFERENCE_TOC_MIN_LINES = 100  # m9: references longer than this need a table of contents
@@ -88,6 +92,7 @@ MAX_EXAMPLES = 5  # S2: house maximum before examples belong in references/
 MIN_EVAL_CASES = 3  # S5: Anthropic's checklist asks for at least three evaluations
 NEGATION_WINDOW = 120  # M2: characters before a match searched for a negation (the clause bounds it further)
 MAX_LISTED_LINES = 8  # message length cap when a finding lists extra line numbers
+MAX_EVAL_PROBLEMS = 5  # S5: message length cap when evals.json has many problems
 MAX_QUOTED_PATH = 120  # M11: message length cap for a quoted install path or injected command
 FRONTMATTER_FIRST_LINE = 2  # YAML reports 0-based lines; its line 0 is file line 2, after the opening ---
 
@@ -97,7 +102,7 @@ FRONTMATTER_FIRST_LINE = 2  # YAML reports 0-based lines; its line 0 is file lin
 NAME_PATTERN = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 RESERVED_NAME_WORDS = ("anthropic", "claude")
 RESERVED_FOLDER = "synced"
-RESERVED_FOLDER_PREFIX = "anthropic-skills"
+RESERVED_SYNC_NAME = "anthropic-skills"  # also reserved as the prefix "anthropic-skills:"
 TEMPLATE_MARKER = "[TODO"
 INIT_PLACEHOLDER_FILES = ("scripts/example.py", "references/api_reference.md", "assets/example_asset.txt")
 
@@ -108,6 +113,7 @@ CLAUDE_CODE_KEYS = frozenset({
     "metadata", "license", "compatibility",
 })
 PORTABLE_KEYS = frozenset({"name", "description", "license", "compatibility", "metadata", "allowed-tools"})
+TRUE_WORDS = frozenset({"true", "yes", "on", "1"})  # booleans Claude Code accepts in frontmatter
 FORK_ONLY_KEYS = ("agent", "background")  # m12: dead keys without context: fork
 READ_ONLY_AGENTS = frozenset({"Explore", "Plan"})
 
@@ -189,6 +195,10 @@ EMPHASIS_UNDERSCORE_RE = re.compile(r"(?<![^\s(\[])_(?=(?:" + "|".join(BUNDLED_D
 PATH_TRAILING_CHARS = ".,;:)]*!?'\"_" + _CURLY_AND_DASHES
 PATH_SUFFIX_RE = re.compile(r"(?::\d+(?:-\d+)?(?::\d+)?|::?[A-Za-z_][\w.]*(?:\(\))?)$")  # :10-20, :main
 PATH_PLACEHOLDER_CHARS = "<>{}*$"
+# M5: inline links and images ("](path)", "](path "title")", "](<a path.md>)") and "[label]: path" lines.
+LINK_TARGET_RE = re.compile(
+    r"\]\(\s*(?:<(?P<angled>[^<>\n]+)>|(?P<plain>[^)\s\[\]()<>]+))(?:\s+[\"'][^\n)]*)?\s*\)"
+    r"|^\s{0,3}\[[^\]\n]+\]:\s+(?P<defined>[^\s<>]+)")
 MARKDOWN_LINK_RE = re.compile(r"\]\(([^)\s\[\]()]+)\)")
 
 # "the user" or "user" with no article ("ask user for confirmation"); not "user-facing".
@@ -328,8 +338,7 @@ WRITE_STEP_RE = re.compile(
 )
 # M8 trigger clauses, exactly as rules.md lists them.
 TRIGGER_RES = tuple(re.compile(pattern, re.IGNORECASE) for pattern in (
-    r"\buse\s+(?:this\s+skill\s+)?(?:when|whenever|for|if)\b",
-    r"\buse\s+it\s+when\b",
+    r"(?<!\bin\s)\buse\s+(?:(?:this\s+skill|it)\s+)?(?:when|whenever|for|if|before|after|on|to|while|during)\b",
     r"\btriggers\s+(?:on|when)\b",
     r"\binvoke\s+(?:this\s+skill\s+)?when\b",
     r"\bactivates\s+when\b",
@@ -377,6 +386,33 @@ REAL_NAME_RE = re.compile(r"^[\w.-]+$")
 SHELL_READ_RE = re.compile(
     r"(?:^|[;&|(]|\bthen\b|\bdo\b|\belse\b)\s*read\s+(?:-\w*p\w*\b|[A-Za-z_]\w*\s*(?:$|[;&|)]))"
 )
+# M6 leads in PowerShell scripts, matched after comments are blanked.
+PS_COMMENT_RE = re.compile(r"<#[\s\S]*?#>|(?:^|(?<=\s))#[^\n]*", re.MULTILINE)
+PS_READ_HOST_RE = re.compile(r"\bRead-Host\b", re.IGNORECASE)
+PS_EMPTY_CATCH_RE = re.compile(r"\bcatch\s*(?:\[[^\]\n]+\][\s,]*)*\{\s*\}", re.IGNORECASE)
+PS_SILENT_RE = re.compile(r"\bSilentlyContinue\b", re.IGNORECASE)
+# An existence probe reads the empty result, and hiding the progress bar hides no error.
+PS_SILENT_OK_RE = re.compile(
+    r"\b(?:Get-Command|Test-Path)\b|\$(?:global:|script:)?ProgressPreference\s*=", re.IGNORECASE)
+# M4 lead: commands that delete, overwrite, publish, or change a shared system.
+DESTRUCTIVE_RE = re.compile(
+    r"\brm\s+(?:-{1,2}[\w-]+\s+)*-(?:\w*[rRf]\w*|-recursive|-force)\b"
+    r"|\bRemove-Item\b|\brmdir\s+/s\b"
+    r"|\bgit\s+(?:push\b|reset\s+--hard\b|clean\s+-\w*f|branch\s+-D\b)"
+    r"|\b(?:npm|pnpm|yarn|cargo|poetry|uv)\s+publish\b|\btwine\s+upload\b"
+    r"|\bgh\s+(?:release\s+(?:create|delete)|pr\s+merge|repo\s+delete)\b"
+    r"|\bkubectl\s+delete\b|\bterraform\s+(?:apply|destroy)\b"
+    r"|\b(?:DROP\s+(?:TABLE|DATABASE|SCHEMA)|TRUNCATE\s+TABLE|DELETE\s+FROM)\b"
+)
+SCRATCH_PATH_RE = re.compile(r"te?mp\b|workspace|node_modules|__pycache__|\bdist\b|\bbuild/", re.IGNORECASE)
+CHECK_WORD_RE = re.compile(
+    r"\b(?:check(?:s|ed)?|verif(?:y|ies)|validat(?:e|es|or)|confirm(?:s|ed)?|review(?:s|ed)?|diff|tests?"
+    r"|dry[ -]?run|whatif|approv(?:e|es|al)|git\s+status|ask)\b", re.IGNORECASE)
+NEGATED_CHECK_RE = re.compile(
+    r"\b(?:without|no|not|never|skip|don't)\s+(?:\w+\s+){0,2}?"
+    r"(?:ask\w*|check\w*|confirm\w*|verif\w*|validat\w*|review\w*|tests?|approval|dry[ -]?run)\b", re.IGNORECASE)
+# M13 lead: allowed-tools that pre-approves any shell command.
+OPEN_SHELL_RE = re.compile(r"(?:^|[\s,])((?:Bash|PowerShell)(?:\(\s*\*?\s*\))?)(?=$|[\s,])")
 _TRY_NODES = tuple({ast.Try, getattr(ast, "TryStar", ast.Try)})
 
 
@@ -459,6 +495,13 @@ class _Skill:
     meta: dict
     body_index: int  # 0-based index of the first body line
     portable: bool
+    local: bool = False
+
+    @property
+    def user_only(self) -> bool:
+        """Only the user can invoke it, so its description never reaches Claude (not a portable field)."""
+        value = self.meta.get("disable-model-invocation")
+        return not self.portable and str(value).lower() in TRUE_WORDS
 
     @property
     def body_lines(self) -> list[str]:
@@ -488,8 +531,8 @@ def folder_name_errors(folder: str) -> list[str]:
     lowered = folder.lower()
     if lowered == RESERVED_FOLDER:
         return [f"the folder name '{folder}' is reserved by Claude Code"]
-    if lowered.startswith(RESERVED_FOLDER_PREFIX):
-        return [f"folder names starting with '{RESERVED_FOLDER_PREFIX}' are reserved"]
+    if lowered == RESERVED_SYNC_NAME or lowered.startswith(RESERVED_SYNC_NAME + ":"):
+        return [f"the folder name '{folder}' is reserved for skills synced from claude.ai"]
     return []
 
 
@@ -697,7 +740,7 @@ def _read_skill_md(path: Path) -> str:
         ) from exc
 
 
-def _parse(root: Path, raw: str, out: _Collector, portable: bool) -> _Skill | None:
+def _parse(root: Path, raw: str, out: _Collector, portable: bool, local: bool) -> _Skill | None:
     text = raw.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
     match = FRONTMATTER_RE.match(text)
     if not match:
@@ -721,22 +764,31 @@ def _parse(root: Path, raw: str, out: _Collector, portable: bool) -> _Skill | No
         out.add("F", DEFINITIVE, SKILL_FILE, 1, "frontmatter must be a mapping of keys to values")
         return None
     body_index = text.count("\n", 0, match.end()) + 1
-    return _Skill(root, raw, text.split("\n"), meta, body_index, portable)
+    return _Skill(root, raw, text.split("\n"), meta, body_index, portable, local)
 
 
 # --- Checks -------------------------------------------------------------------
 
 def _check_f_triggers(skill: _Skill, out: _Collector) -> bool:
-    """Report missing description or empty body; return True when the description is usable."""
+    """Report missing description or empty body; return True when the description is usable.
+
+    Claude Code loads a skill without a description (it lists the first body line
+    instead), so there it is M8, and no finding when only the user can invoke it.
+    """
     description = skill.meta.get("description")
     usable = False
-    if "description" not in skill.meta:
-        out.add("F", DEFINITIVE, SKILL_FILE, 1, "description is missing from the frontmatter")
-    elif description is None or (isinstance(description, str) and not description.strip()):
-        out.add("F", DEFINITIVE, SKILL_FILE, _key_line(skill, "description"), "description is empty")
+    if description is None or (isinstance(description, str) and not description.strip()):
+        problem = "description is empty" if "description" in skill.meta else "description is missing from the frontmatter"
+        if skill.portable:
+            out.add("F", DEFINITIVE, SKILL_FILE, _key_line(skill, "description"), problem)
+        elif not skill.user_only:
+            out.add("M8", DEFINITIVE, SKILL_FILE, _key_line(skill, "description"),
+                    f"{problem}, so Claude cannot tell when to use the skill; say what it does and when")
     elif not isinstance(description, str):
-        out.add("F", DEFINITIVE, SKILL_FILE, _key_line(skill, "description"),
-                f"description must be a string (YAML read it as {type(description).__name__}); quote it")
+        # Claude Code shows a number as text and ignores a list; an upload rejects both.
+        if skill.portable or not skill.user_only:
+            out.add("F" if skill.portable else "M8", DEFINITIVE, SKILL_FILE, _key_line(skill, "description"),
+                    f"description must be a string (YAML read it as {type(description).__name__}); quote it")
     else:
         usable = True
     if not "\n".join(skill.body_lines).strip():
@@ -747,14 +799,16 @@ def _check_f_triggers(skill: _Skill, out: _Collector) -> bool:
 
 def _check_size(skill: _Skill, out: _Collector) -> None:
     line_count = len(skill.raw.splitlines())
-    if line_count > MAX_SKILL_LINES:
-        out.add("M1", DEFINITIVE, SKILL_FILE, 0,
-                f"SKILL.md has {line_count} lines (limit {MAX_SKILL_LINES}); move detail into references/")
     char_count = len("\n".join(skill.lines))  # LF line endings, so a CRLF checkout counts the same
-    if line_count > STYLE_MAX_LINES or char_count > STYLE_MAX_CHARS:
-        out.add("S3", DEFINITIVE, SKILL_FILE, 0,
-                f"SKILL.md has {line_count} lines and {char_count} characters "
-                f"(house limits {STYLE_MAX_LINES} lines, {STYLE_MAX_CHARS} characters)")
+    size = f"SKILL.md has {line_count} lines and {char_count} characters"
+    if char_count > HUGE_SKILL_CHARS:
+        out.add("M1", DEFINITIVE, SKILL_FILE, 0,
+                f"{size} (over {HUGE_SKILL_CHARS} characters, about 10k tokens); move detail into references/")
+    elif line_count > MAX_SKILL_LINES or char_count > MAX_SKILL_CHARS:
+        out.add("m16", DEFINITIVE, SKILL_FILE, 0,
+                f"{size} (limits {MAX_SKILL_LINES} lines, {MAX_SKILL_CHARS} characters); move detail into references/")
+    if line_count > STYLE_MAX_LINES:
+        out.add("S3", DEFINITIVE, SKILL_FILE, 0, f"SKILL.md has {line_count} lines (house limit {STYLE_MAX_LINES})")
 
 
 def _governs_clause(prefix: str, negation: re.Pattern = CLAUSE_NEGATION_RE) -> bool:
@@ -930,7 +984,44 @@ def _check_bundled_paths(skill: _Skill, out: _Collector) -> None:
                     "fix the case, because Linux and claude.ai are case-sensitive")
         else:
             out.add("M5", DEFINITIVE, SKILL_FILE, lines[0],
-                    f"references the bundled {kind} {token}{also}, which does not exist; fix the path or add it")
+                    f"references the bundled {kind} {token}{also}, which does not exist; fix the path or add it. "
+                    f"For another project's file, put its folder in front: <checkout>/{token}")
+
+
+def _check_markdown_links(skill: _Skill, out: _Collector) -> None:
+    """M5: relative Markdown links whose target is missing, in SKILL.md and the bundled Markdown files.
+
+    Skips assets/ (templates link files of the project they are copied to), evals/, and tests/.
+    """
+    listings: dict = {}
+    documents = [(SKILL_FILE, skill.lines)]
+    for path in _iter_files(skill.root, "*.md"):
+        rel = _rel(skill.root, path)
+        if rel != SKILL_FILE and rel.split("/")[0] not in ("assets", "evals", "tests"):
+            documents.append((rel, (_read_text(path) or "").splitlines()))
+    for rel, lines in documents:
+        tags, examples = _fence_tags(lines), _example_mask(lines)
+        for index, line in enumerate(lines):
+            if tags[index] is not None or examples[index]:
+                continue
+            for match in LINK_TARGET_RE.finditer(_mask_inline_code(line)):
+                link = unquote(re.split(r"[#?]", match.group(match.lastgroup), maxsplit=1)[0])
+                name = link.rstrip("/").rsplit("/", 1)[-1]
+                if (not link or link.startswith("/") or any(char in link for char in ":\\" + PATH_PLACEHOLDER_CHARS)
+                        or ("." not in name and not link.endswith("/"))):
+                    continue
+                want_dir = link.endswith("/")
+                # A reference may name a file from its own folder or from the skill root.
+                targets = {posixpath.normpath(posixpath.join(base, link)) for base in (posixpath.dirname(rel), "")}
+                if any(target.split("/")[0] in ("..", "evals") for target in targets):
+                    continue  # another skill's file, or one that packaging strips
+                if rel == SKILL_FILE and any(target.split("/")[0] in BUNDLED_DIRS for target in targets):
+                    continue  # _check_bundled_paths reports it
+                if not any(_find_on_disk(skill.root, target, want_dir, listings)[0] for target in targets):
+                    # Elsewhere the file may be a sample document with links of its own.
+                    sample = "" if rel == SKILL_FILE else " (confirm this is not a sample document)"
+                    out.add("M5", CHECK if sample else DEFINITIVE, rel, index + 1,
+                            f"links {link}, which does not exist with that spelling; fix the link or add the file{sample}")
 
 
 def _is_catch_all(node: ast.expr | None) -> bool:
@@ -1114,7 +1205,7 @@ def _check_python_script(tree: ast.Module, rel: str, out: _Collector) -> None:
 
 
 def _check_display_imports(tree: ast.Module, rel: str, out: _Collector) -> None:
-    """M11 lead: a script that imports a module which opens a browser; Cowork has no display."""
+    """M11 lead: a script that imports a module which opens a browser; Cowork gives a script no display."""
     imports: list[tuple[int, str]] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -1127,7 +1218,7 @@ def _check_display_imports(tree: ast.Module, rel: str, out: _Collector) -> None:
     if imports:
         line, module = min(imports)
         out.add("M11", CHECK, rel, line,
-                f"imports {module}, which opens a browser, and Cowork has no display; "
+                f"imports {module}, which opens a browser, and a script in Cowork has no display; "
                 "confirm the script also writes its result to a file or has a headless path")
 
 
@@ -1142,6 +1233,26 @@ def _check_shell_script(path: Path, rel: str, out: _Collector) -> None:
         if SHELL_READ_RE.search(line):
             out.add("M6", CHECK, rel, number,
                     "'read' may wait for interactive input; confirm stdin is always piped or take an argument")
+
+
+def _check_powershell_script(path: Path, rel: str, out: _Collector) -> None:
+    source, error = _read_text_or_error(path)
+    if source is None:
+        out.add("M6", CHECK, rel, 0, f"{error}; review it by hand")
+        return
+    code = _View(_mask(PS_COMMENT_RE, source).splitlines(), 1)
+    for match in PS_READ_HOST_RE.finditer(code.text):
+        out.add("M6", CHECK, rel, code.line_of(match.start()),
+                "Read-Host waits for interactive input; take the value from a parameter")
+    for match in PS_EMPTY_CATCH_RE.finditer(code.text):
+        out.add("M6", CHECK, rel, code.line_of(match.start()),
+                "an empty catch block may hide a failure; report the error or confirm the code after it handles it")
+    silent = [number for number, line in enumerate(code.text.split("\n"), 1)
+              if PS_SILENT_RE.search(line) and not PS_SILENT_OK_RE.search(line)]
+    if silent:
+        also = f" (also lines {_line_list(silent[1:])})" if len(silent) > 1 else ""
+        out.add("M6", CHECK, rel, silent[0],
+                f"SilentlyContinue hides the error{also}; confirm the script tests the result afterwards")
 
 
 def _catches_import_error(handler: ast.ExceptHandler) -> bool:
@@ -1184,7 +1295,8 @@ def _check_scripts(skill: _Skill, out: _Collector) -> None:
         if tree is None:
             continue
         _check_python_script(tree, rel, out)
-        _check_display_imports(tree, rel, out)
+        if not skill.local:
+            _check_display_imports(tree, rel, out)
         if stdlib is None:
             continue
         for node in _unguarded_imports(tree):
@@ -1210,6 +1322,50 @@ def _check_scripts(skill: _Skill, out: _Collector) -> None:
 
     for path in _iter_files(scripts_dir, "*.sh"):
         _check_shell_script(path, _rel(skill.root, path), out)
+    for path in _iter_files(scripts_dir, "*.ps1"):
+        _check_powershell_script(path, _rel(skill.root, path), out)
+
+
+def _check_destructive_commands(skill: _Skill, out: _Collector) -> None:
+    """M4 lead: destructive commands that no check or approval line comes before.
+
+    Code fences count; <example> blocks, negated mentions ("never run `git push
+    --force`"), and paths that name a scratch or build folder do not.
+    """
+    body = _View(skill.body_lines, skill.body_first_line)
+    examples = _example_mask(skill.body_lines)
+    found: list[tuple[int, str]] = []
+    for offset, line in enumerate(skill.body_lines):
+        if examples[offset] or line.lstrip().startswith("#"):  # headings and shell comments are not steps
+            continue
+        start = body._starts[offset]
+        checked = CHECK_WORD_RE.search(_mask(NEGATED_CHECK_RE, line))
+        for match in DESTRUCTIVE_RE.finditer(line):
+            if checked and checked.start() < match.start():
+                break
+            if SCRATCH_PATH_RE.search(line) or _is_negated(body.text, start + match.start(), start + match.end()):
+                continue
+            found.append((skill.body_first_line + offset, _one_line(match.group(0))))
+            break
+        if checked:
+            break  # every later command has a check or approval line before it
+    if found:
+        also = f" (also lines {_line_list([line for line, _ in found[1:]])})" if len(found) > 1 else ""
+        out.add("M4", CHECK, SKILL_FILE, found[0][0],
+                f"'{found[0][1]}'{also} has no check or approval line before it; confirm the check (M4) "
+                "and, when the request does not name the action, the user's yes (M13)")
+
+
+def _check_allowed_tools(skill: _Skill, out: _Collector) -> None:
+    value = skill.meta.get("allowed-tools")
+    entries = value if isinstance(value, list) else [value]
+    for entry in entries:
+        match = OPEN_SHELL_RE.search(entry) if isinstance(entry, str) else None
+        if match:
+            out.add("M13", CHECK, SKILL_FILE, _key_line(skill, "allowed-tools"),
+                    f"allowed-tools pre-approves every shell command ('{match.group(1)}'); "
+                    "list the commands the skill needs, such as Bash(git status *)")
+            return
 
 
 def _check_weak_verbs_and_emphasis(skill: _Skill, out: _Collector, nofence: list[str]) -> None:
@@ -1243,7 +1399,7 @@ def _check_description(skill: _Skill, out: _Collector) -> None:
     when_to_use = skill.meta.get("when_to_use")
     when_to_use = when_to_use if isinstance(when_to_use, str) else ""
     trigger_text = description if skill.portable else f"{description}\n{when_to_use}"
-    if not any(pattern.search(trigger_text) for pattern in TRIGGER_RES):
+    if not skill.user_only and not any(pattern.search(trigger_text) for pattern in TRIGGER_RES):
         where = "description" if skill.portable else "description or when_to_use"
         out.add("M8", DEFINITIVE, SKILL_FILE, line,
                 f"no trigger clause in the {where}; add 'Use when ...' with the key use case first")
@@ -1257,11 +1413,14 @@ def _check_description(skill: _Skill, out: _Collector) -> None:
                     f"{field} uses first or second person ({', '.join(dict.fromkeys(phrases))}); "
                     "write it in the third person")
 
+    spec_rule = "M9" if skill.portable else "m12"  # an upload rejects these; Claude Code loads them
     if len(description) > MAX_DESCRIPTION_LENGTH:
-        out.add("M9", DEFINITIVE, SKILL_FILE, line,
-                f"description is {len(description)} characters (limit {MAX_DESCRIPTION_LENGTH})")
+        out.add(spec_rule, DEFINITIVE, SKILL_FILE, line,
+                f"description is {len(description)} characters (spec limit {MAX_DESCRIPTION_LENGTH})")
     if "<" in description or ">" in description:
-        out.add("M9", DEFINITIVE, SKILL_FILE, line, "description contains '<' or '>'; remove the angle brackets")
+        out.add(spec_rule, DEFINITIVE, SKILL_FILE, line,
+                "description contains '<' or '>', which uploads reject and Claude Code shows as &lt; and &gt;; "
+                "remove the angle brackets")
     if not skill.portable and len(description) + len(when_to_use) > MAX_LISTING_LENGTH:
         out.add("m12", DEFINITIVE, SKILL_FILE, line,
                 f"description plus when_to_use is {len(description) + len(when_to_use)} characters; "
@@ -1298,7 +1457,7 @@ def _check_frontmatter_keys(skill: _Skill, out: _Collector) -> None:
             for problem in name_errors(name):
                 out.add("M9", DEFINITIVE, SKILL_FILE, name_line, f"name '{name}' {problem}")
             if name != folder:
-                out.add("M9", DEFINITIVE, SKILL_FILE, name_line,
+                out.add("M9" if skill.portable else "m12", DEFINITIVE, SKILL_FILE, name_line,
                         f"name '{name}' does not match the folder name '{folder}'")
             reserved = [word for word in RESERVED_NAME_WORDS if word in name.lower()]
             if reserved:
@@ -1350,6 +1509,8 @@ def _check_leftovers(skill: _Skill, out: _Collector) -> None:
 
 def _check_injection(skill: _Skill, out: _Collector) -> None:
     """M11: dynamic context injection in SKILL.md, code fences included; one finding per line."""
+    if skill.local:
+        return  # injection runs in Claude Code, and a local skill never goes to Cowork
     body = _View(skill.body_lines, skill.body_first_line)
     found: dict[int, str] = {}
     for match in INJECTION_INLINE_RE.finditer(body.text):
@@ -1575,6 +1736,41 @@ def _load_json(path: Path):
         return None, f"is nested too deeply to parse ({type(exc).__name__})"
 
 
+def _eval_problems(skill: _Skill, data: dict, cases: list) -> list[str]:
+    """What stops evals.json from testing anything (S5)."""
+    problems = []
+    folder = _folder_name(skill.root)
+    if data.get("skill_name") not in (folder, skill.meta.get("name")):  # m12 reports a name that is not the folder's
+        problems.append(f"skill_name is {data.get('skill_name')!r}, not '{folder}'")
+    seen: set[str] = set()
+    for number, case in enumerate(cases, 1):
+        if not isinstance(case, dict):
+            problems.append(f"case {number} is not an object")
+            continue
+        label = f"case {case.get('id', number)}"
+        if "id" in case:
+            if str(case["id"]) in seen:
+                problems.append(f"id {case['id']} is used twice")
+            seen.add(str(case["id"]))
+        prompt = case.get("prompt")
+        if not (isinstance(prompt, str) and prompt.strip()):
+            problems.append(f"{label} has no prompt")
+        expectations = case.get("expectations")
+        if not (isinstance(expectations, list) and expectations
+                and all(isinstance(item, str) and item.strip() for item in expectations)):
+            problems.append(f"{label} has no expectations, or an empty one")
+        files = case.get("files") or []
+        if not isinstance(files, list):
+            problems.append(f"{label} 'files' is not a list")
+            continue
+        missing = [str(name) for name in files if not (isinstance(name, str) and (skill.root / name).exists())]
+        if missing:
+            problems.append(f"{label} lists missing files ({', '.join(missing)}); paths are relative to the skill folder")
+    if TEMPLATE_MARKER in json.dumps(data):
+        problems.append("a '[TODO' placeholder remains")
+    return problems
+
+
 def _check_evals(skill: _Skill, out: _Collector) -> None:
     evals_file = skill.root / "evals" / "evals.json"
     try:
@@ -1586,6 +1782,12 @@ def _check_evals(skill: _Skill, out: _Collector) -> None:
         if not isinstance(cases, list) or len(cases) < MIN_EVAL_CASES:
             count = len(cases) if isinstance(cases, list) else 0
             problem = f"has {count} cases in 'evals'; write at least {MIN_EVAL_CASES}"
+        else:
+            problems = _eval_problems(skill, data, cases)
+            if problems:
+                more = len(problems) - MAX_EVAL_PROBLEMS
+                problem = "needs fixing: " + "; ".join(problems[:MAX_EVAL_PROBLEMS])
+                problem += f"; and {more} more" if more > 0 else ""
     if problem:
         out.add("S5", DEFINITIVE, "evals/evals.json", 0, f"evals/evals.json {problem}")
 
@@ -1596,20 +1798,24 @@ def _check_evals(skill: _Skill, out: _Collector) -> None:
         queries, problem = None, "is missing; list about 10 queries, half of them near-misses"
     if problem is None:
         valid = isinstance(queries, list) and queries and all(
-            isinstance(q, dict) and isinstance(q.get("query"), str) and isinstance(q.get("should_trigger"), bool)
+            isinstance(q, dict) and isinstance(q.get("query"), str) and q["query"].strip()
+            and isinstance(q.get("should_trigger"), bool)
             for q in queries
         )
         if not valid:
             problem = "must be a non-empty list of {\"query\": str, \"should_trigger\": bool} objects"
+        elif TEMPLATE_MARKER in json.dumps(queries):
+            problem = "still holds a '[TODO' placeholder; write real queries"
     if problem:
         out.add("S5", DEFINITIVE, "evals/trigger_queries.json", 0, f"evals/trigger_queries.json {problem}")
 
 
 # --- Public API ---------------------------------------------------------------
 
-def collect_findings(skill_path, portable: bool = False) -> list[Finding]:
+def collect_findings(skill_path, portable: bool = False, local: bool = False) -> list[Finding]:
     """Run every check on one skill directory and return the sorted findings.
 
+    portable and local pick a platform target; with neither, it is claude-code.
     Raises ValidatorEnvironmentError when PyYAML is missing or SKILL.md cannot be read.
     """
     if yaml is None:
@@ -1629,7 +1835,7 @@ def collect_findings(skill_path, portable: bool = False) -> list[Finding]:
         out.add("F", DEFINITIVE, SKILL_FILE, 0, f"SKILL.md not found{hint}")
         return out.sorted()
 
-    skill = _parse(root, _read_skill_md(root / SKILL_FILE), out, portable)
+    skill = _parse(root, _read_skill_md(root / SKILL_FILE), out, portable, local)
     if skill is None:
         return out.sorted()
 
@@ -1641,7 +1847,10 @@ def collect_findings(skill_path, portable: bool = False) -> list[Finding]:
     _check_size(skill, out)
     _check_fork(skill, out, nofence)
     _check_bundled_paths(skill, out)
+    _check_markdown_links(skill, out)
     _check_scripts(skill, out)
+    _check_destructive_commands(skill, out)
+    _check_allowed_tools(skill, out)
     _check_weak_verbs_and_emphasis(skill, out, nofence)
     if description_usable:
         _check_description(skill, out)
@@ -1652,7 +1861,8 @@ def collect_findings(skill_path, portable: bool = False) -> list[Finding]:
     _check_argument_tokens(skill, out, fence_tags)
     _check_reference_tocs(skill, out, references)
     _check_reference_chains(skill, out)
-    _check_paths_in_markdown(skill, out, references, install_paths)
+    if not local:
+        _check_paths_in_markdown(skill, out, references, install_paths)
     _check_layout(skill, out, nofence)
     _check_evals(skill, out)
     return out.sorted()
@@ -1726,10 +1936,16 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument("skill_dir", help="path to the skill directory (the folder holding SKILL.md)")
-    parser.add_argument(
+    platform = parser.add_mutually_exclusive_group()
+    platform.add_argument(
         "--portable", action="store_true",
         help="grade a single-skill upload to claude.ai or the Claude API (or another Agent Skills client) "
              "instead of the default target, Claude Code and Cowork",
+    )
+    platform.add_argument(
+        "--local", action="store_true",
+        help="grade a skill meant only for Claude Code (tied to one machine, or using something Cowork lacks): "
+             "skips m11 and the Cowork checks (M11), except paths to its own install folder",
     )
     return parser
 
@@ -1741,7 +1957,7 @@ def main(argv: list[str] | None = None) -> int:
     if not Path(args.skill_dir).is_dir():
         parser.error(f"not a directory: {args.skill_dir}")
     try:
-        findings = collect_findings(args.skill_dir, portable=args.portable)
+        findings = collect_findings(args.skill_dir, portable=args.portable, local=args.local)
         for finding in findings:
             print(finding.format())
         print(summary_line(findings))

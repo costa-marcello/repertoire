@@ -1,0 +1,20 @@
+[
+  {"query": "I'm looking for a skill that writes Terraform modules the way HashiCorp recommends", "should_trigger": true},
+  {"query": "I'm looking for a skill that checks our emails for tone before we send them", "should_trigger": true},
+  {"query": "im looking for a skill that can read supplier invoices and pull out the totals", "should_trigger": true},
+  {"query": "is there a plugin that adds Playwright end-to-end testing to Claude Code?", "should_trigger": true},
+  {"query": "search skills.sh for something that reviews SQL migrations before we run them", "should_trigger": true},
+  {"query": "what skills do I have installed right now?", "should_trigger": true},
+  {"query": "I'm in Cowork. Is there something I can install so Claude knows how to make changelogs?", "should_trigger": true},
+  {"query": "a colleague sent me a link to a Claude skill on GitHub. is it safe to install?", "should_trigger": true},
+  {"query": "I installed a skill with npx skills add in Cowork yesterday and today it's gone. How do I install it so it stays?", "should_trigger": true},
+  {"query": "create a new skill that formats SQL queries the way our team likes", "should_trigger": false},
+  {"query": "I'm looking to build a skill that turns our support tickets into release notes, can you write it?", "should_trigger": false},
+  {"query": "review the skill I wrote in skills/deploy and grade it", "should_trigger": false},
+  {"query": "my skill isn't triggering when it should, fix its description", "should_trigger": false},
+  {"query": "install lodash in this project and import it in utils.ts", "should_trigger": false},
+  {"query": "find where the skill loader is defined in this codebase", "should_trigger": false},
+  {"query": "I'm looking for a function in this repo that parses dates", "should_trigger": false},
+  {"query": "add a new plugin entry for our linter to the marketplace.json in this repo", "should_trigger": false},
+  {"query": "what skills should I list on my CV for a data engineering job?", "should_trigger": false}
+]

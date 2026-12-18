@@ -1,398 +1,192 @@
 ---
 name: claudia-md
-description: Manages CLAUDE.md files. Audits and reviews their quality against research-backed criteria, applies targeted improvements, syncs them with the current codebase, refactors bloated ones with progressive disclosure, and generates CLAUDE.md files for subdirectories that need their own context. Unlike the built-in /init, it previews every change, keeps user-authored rules, and imports an existing AGENTS.md. Use when the user says "audit CLAUDE.md", "review my CLAUDE.md rules", "improve my CLAUDE.md instructions", "organize my CLAUDE.md files", "update CLAUDE.md", "sync my CLAUDE.md rules", "init CLAUDE.md", "generate subdirectory context", or "CLAUDE.md maintenance".
-allowed-tools: Read, Glob, Grep, Edit, Write
+description: Audits, reviews, improves, reorganises, updates, and creates CLAUDE.md files and .claude/rules files, so Claude follows them better. Keeps the meaning of every user rule, previews each change, and backs files up before editing. Use when the user asks to audit, review, improve, split, or tidy a CLAUDE.md or its rules, to sync a CLAUDE.md with the codebase, to create one for a project, or to give subdirectories their own CLAUDE.md. Not for README files, system prompts, settings.json, or writing an AGENTS.md for other agents.
+allowed-tools: Read, Glob, Grep
 license: MIT
 ---
 
-<!-- v1.5.0 | 2026-10-14 -->
+<!-- v2.0.0 | 2026-12-18 -->
 
 # Claudia MD
 
-Core insight: rules with reasoning outperform bare rules. Models generalize from "why" explanations.
+A good CLAUDE.md holds only what Claude cannot work out from the repo, in words concrete enough to check, with no two rules in conflict. The file belongs to the user: improve how a rule reads, never what it means.
 
-## Quick Reference
+## Modes
 
-| Mode | When to Use | Output |
-|------|-------------|--------|
-| **Audit** | "Audit CLAUDE.md", "Check all my rule files" | Discovery + quality scores for all files |
-| **Review** | "Review my CLAUDE.md", "Check instruction quality" | Detailed quality report + improvement suggestions |
-| **Improve** | "Improve my CLAUDE.md rules", "Fix my CLAUDE.md" | Targeted updates with diffs |
-| **Refactor** | "Organize my CLAUDE.md files", "Split CLAUDE.md" | Restructured files with progressive disclosure |
-| **Update** | "Update CLAUDE.md", "Sync my CLAUDE.md rules", "Init CLAUDE.md" | CLAUDE.md synced with current codebase state |
-| **Generate** | "Generate subdirectory context", "Create package CLAUDE.md files" | New CLAUDE.md files for directories that need context |
+| Mode | Asked for as | Result | Changes files |
+|------|--------------|--------|---------------|
+| **Audit** | "Audit my CLAUDE.md files" | Scores and the main issue for every file | No |
+| **Review** | "Review this CLAUDE.md" | Full report on the files named | No |
+| **Improve** | "Fix my CLAUDE.md rules" | Reworded, corrected, or removed lines | After a yes |
+| **Refactor** | "Split up my CLAUDE.md" | Rules moved to a better place | After a yes |
+| **Update** | "Sync CLAUDE.md", "Init CLAUDE.md" | File matches the codebase, or a new file | After a yes |
+| **Generate** | "CLAUDE.md files for my packages" | New subdirectory files | After a yes |
 
-### Mode Sequencing
+Default to Review when the request names no mode. Claude Code 2.1.283 and later also has `/doctor prompt-audit`, which finds stale, outdated, and conflicting instructions across rules, skills, and commands. For an audit that wide, suggest the user runs it.
 
-| Sequence | When to Use |
-|----------|-------------|
-| Audit → Review → Improve | Full assessment → quality check → targeted fixes |
-| Audit → Generate | Gaps found in subdirectory coverage → create missing files |
-| Update → Review or Improve | Sync with codebase → then grade or fix quality |
-| Improve → Refactor | Fix content issues → restructure if still bloated |
+## Where It Works
 
-### Where It Works
-
-Every mode works on files in a folder, so it runs the same in Claude Code and Cowork.
+Every mode works on files in a folder, in Claude Code and Cowork, with or without git or a shell.
 
 - **Skill folder:** Use `${CLAUDE_SKILL_DIR}` unless it is blank, unexpanded, or a bundled file is missing there. Then use the "Base directory for this skill" if it holds `references/quality-criteria.md`, else the folder two levels above the last match Glob lists for `**/claudia-md/references/quality-criteria.md` in `~/.claude`, skipping `.trash`. That folder replaces `CLAUDE_SKILL_DIR` and anchors every relative bundled path. If nothing matches, work from this file and say the reference files were not read.
-- **Project folder:** the current working directory in Claude Code; the connected folder in Cowork. If a Cowork session has no connected folder, ask the user to connect the folder that holds the CLAUDE.md. If they attach a single CLAUDE.md instead, work on it and save the result in the outputs folder.
-- **No git or terminal needed:** find and read files with Glob, Grep, and Read. A plain folder that is not a git repository is fine.
-- **User-wide file:** `~/.claude/CLAUDE.md` exists only in Claude Code. Cowork cannot read your computer's home-folder Claude config, so skip that file there, say so in the report, and offer to review it if the user pastes it or copies it into the connected folder.
-- **Say where files went:** after writing, list every file created or changed with its path from the project folder root, and in Cowork say that it is in the connected folder (or the outputs folder).
+- **Project folder:** the current working directory in Claude Code; the connected folder in Cowork. With no connected folder in Cowork, ask the user to connect the one that holds the CLAUDE.md. If they attach a single file instead, work on it and save the result in the outputs folder.
+- **User-wide files:** `~/.claude/CLAUDE.md` and `~/.claude/rules/` (in `$CLAUDE_CONFIG_DIR` instead when the user has set it). Cowork cannot read them, so say that they were skipped and offer to review a copy placed in the connected folder. When the user limits the work to one folder, leave them alone and say so. When the user names a stand-in folder for them, use only that.
 
----
+## How Claude Code Loads These Files
 
-## Workflow Overview
+Source: https://code.claude.com/docs/en/memory. Recheck it when behaviour does not match.
+
+| File | Loads | After a compact |
+|------|-------|-----------------|
+| CLAUDE.md, `.claude/CLAUDE.md`, and CLAUDE.local.md in the working directory and above; `~/.claude/CLAUDE.md` | Every session | Project-root file reloaded |
+| `.claude/rules/**/*.md` and `~/.claude/rules/**/*.md` without `paths:` | Every session | Reloaded |
+| The same with `paths:` | When Claude reads or edits a matching file | Gone until the next match |
+| CLAUDE.md in a subdirectory | When Claude reads or edits a file there | Gone until the next file there |
+| `@path` import | With the file that holds it, so it saves no context. The path is relative to that file | Not stated in the docs |
+| AGENTS.md | By default, only while no project CLAUDE.md or CLAUDE.local.md is in the working directory or above it. The "Project instructions" setting in `/config` can load both | Not stated in the docs |
+
+- Never import a `.claude/rules/` file or a parent CLAUDE.md: they load anyway.
+- A subdirectory's own CLAUDE.md stops Claude reading the AGENTS.md beside it, unless it imports it.
+- The docs' size target is under 200 lines per CLAUDE.md, because long files reduce adherence. It is a target, never a reason on its own to cut or hide a rule.
+
+## Rules for Every Change
+
+1. **Keep the meaning.** Never change what a rule forbids, requires, or covers, or how strict it is. Keep a ban as a ban and add the alternative after it. Keep every safety rule, however obvious.
+2. **Never invent.** Take a reason or a missing detail only from the files, the repo, or the user. When there is none, ask, or leave the rule as it is.
+3. **Keep the loading.** An always-loaded rule stays always loaded unless the user agrees to the change for that rule (see Refactor).
+
+Every mode that changes files drafts its text first and writes only in Step 8.
+
+## Workflow
 
 <instructions>
 
-Track progress with the mode's checklist in [references/execution-checklists.md](references/execution-checklists.md).
+### Step 1: Find the files (every mode)
 
-### Phase 1: Discovery
+Glob the project folder for `**/CLAUDE.md`, `**/CLAUDE.local.md`, `**/.claude/rules/**/*.md`, and `**/AGENTS.md`, and the user-wide files for `CLAUDE.md` and `rules/**/*.md`. Skip `node_modules`, `dist`, `build`, `vendor`, `.git`, and `claudia-md-backups`. Stop at 50 files and say so.
 
-Find all CLAUDE.md files in the project folder with Glob, using the patterns `**/CLAUDE.md`, `**/CLAUDE.local.md`, `.claude/CLAUDE.md`, and `.claude/rules/**/*.md`, and note any `**/AGENTS.md`. Drop matches under `node_modules`, `dist`, `build`, `vendor`, and `.git`. In Claude Code, also read `~/.claude/CLAUDE.md` if it exists. Stop at 50 files and say so when there are more. When Audit already ran in the session, Generate reuses this list for its "Already has CLAUDE.md" signal.
+Read the files in scope, plus every file that loads every session, because a conflict can sit in either. Note each file's line count, when it loads, and the total lines loaded every session.
 
-**File Types & Locations:**
+### Step 2: Judge (Audit, Review, Improve, Refactor)
 
-| Type | Location | Purpose |
-|------|----------|---------|
-| Project root | `./CLAUDE.md` or `./.claude/CLAUDE.md` | Primary project context |
-| Local overrides | `./CLAUDE.local.md` | Personal project notes (usually gitignored) |
-| Global defaults | `~/.claude/CLAUDE.md` | User-wide defaults across all projects (Claude Code only; see Where It Works) |
-| Package-specific | `./packages/*/CLAUDE.md` | Module-level context in monorepos |
-| Subdirectory | Any nested location | Feature/domain-specific context |
-| Rules directory | `./.claude/rules/**/*.md` | Topic rules, loaded without any import |
-| Reference docs | `./.claude/reference/*.md` | Large docs (a convention; NOT auto-loaded) |
-| AGENTS.md | `./AGENTS.md` | Shared with other coding agents |
+Score each file with [references/quality-criteria.md](references/quality-criteria.md), and check each rule for the issues below. Check commands and paths by reading `package.json`, the Makefile, `pyproject.toml`, and the files themselves. Run no project command.
 
-**How Claude Code loads these files** (source: the Claude Code memory docs at https://code.claude.com/docs/en/memory; recheck them when Claude Code changes, since this behavior varies between releases):
-- Every CLAUDE.md from the working directory up loads at launch. A subdirectory's CLAUDE.md loads when Claude first touches a file there, so it never imports its parent.
-- An `@path` import resolves relative to the file that contains it and loads at launch: it organizes a file but saves no context. So `@rules/x.md` in the root points to `./rules/`, not `.claude/rules/`.
-- `.claude/rules/` files load on their own, so CLAUDE.md never imports them. A rule with `paths:` frontmatter loads only when Claude touches a matching file.
-- The docs target under 200 lines per CLAUDE.md: longer files cost context in every session and reduce adherence.
-- By default, AGENTS.md loads only while no CLAUDE.md or CLAUDE.local.md sits in the working directory or above it. Once one does, only an `@AGENTS.md` import loads it.
+| Issue | Sign | Proposal |
+|-------|------|----------|
+| **Conflict** | Two loaded rules disagree | Ask which one wins |
+| **Duplicate** | The same rule in two loaded files | Keep one, in the place the user prefers |
+| **Stale** | A command, path, or tool the repo no longer has | Correct it from the repo |
+| **Vague** | Nothing to check ("write clean code") | Ask what it should mean; remove only on a yes |
+| **Derivable** | Directory maps, dependency lists, or architecture overviews that the code shows | Offer removal; keep any gotcha or reason inside it |
+| **Wrong import** | `@path` does not resolve, or the target loads anyway | Fix or drop the import |
+| **Wrong mechanism** | A rule with no exceptions lives only in text | Suggest a hook or a `permissions.deny` rule, and keep the line. CLAUDE.md is guidance that Claude can miss |
+| **Wrong place** | A multi-step procedure in an always-loaded file | Suggest a skill, and keep the text until it exists |
 
-### Phase 2: Quality Assessment
+A bare or negative rule is not an issue. Suggest adding a reason only where an edge case could be misread.
 
-For each CLAUDE.md file, evaluate against the 100-point rubric.
+### Step 3: Report (Audit, Review, Improve)
 
-**Six Categories (100 points total):**
-
-| Category | Points | Core Check |
-|----------|--------|------------|
-| Commands/workflows | 12 | Build/test/deploy commands present |
-| Architecture clarity | 12 | Codebase structure clear |
-| Non-obvious patterns | 10 | Gotchas and quirks documented |
-| Conciseness | 8 | No verbose or obvious info |
-| Currency | 8 | Reflects current codebase |
-| Content Quality | 50 | Reasoning, actionability, format (5 sub-criteria) |
-
-**Quality Grades:** A (90-100), B (70-89), C (50-69), D (30-49), F (0-29).
-
-See [references/quality-criteria.md](references/quality-criteria.md) for the full rubric, sub-criteria point breakdown, and bad/good examples.
+Give the score and grade per file, its issues with the line quoted, and the total loaded every session. Say that the score is this skill's own rule of thumb, not a measure of how well Claude obeys. Audit and Review stop here.
 
 <example>
-**Audit mode summary output:**
-
-```markdown
-## CLAUDE.md Audit Summary
-
-- Files found: 4
-- Average score: 72/100 (Grade B)
-- Files needing update: 2
-
-| File | Score | Grade | Key Issue |
-|------|-------|-------|-----------|
-| ./CLAUDE.md | 88/100 | B | Missing gotchas section |
-| .claude/rules/coding.md | 91/100 | A | No issues |
-| packages/api/CLAUDE.md | 54/100 | C | No commands, vague patterns |
-| packages/shared/CLAUDE.md | 56/100 | C | Rules lack reasoning |
-```
+| File | Loads | Lines | Score | Main issue |
+|------|-------|-------|-------|------------|
+| ./CLAUDE.md | Every session | 88 | 74 (B) | `npm start` does not exist; the script is `dev` |
+| .claude/rules/api.md | `src/api/**` | 31 | 92 (A) | None |
+| ~/.claude/rules/git.md | Every session | 20 | 70 (B) | Conflicts with ./CLAUDE.md line 14 on squash merges |
 </example>
 
-**Rule Quality Dimensions (for Review mode):** 6 dimensions, total /13: Reasoning, Specificity, and Positive framing (0-3 each), Examples and Structure (0-2 each), and Conflicts (-1 per conflict, down to -3). Only rules/patterns/conventions get scored; factual sections (Context, Key Files, Architecture, Commands) are excluded.
+### Step 4: Improve
 
-### Phase 3: Quality Report Output
-
-Output the quality report before making any updates. In Review and Improve mode, run Phase 4 first so the report lists its issues.
-
-**Report Format:**
-
-```markdown
-## CLAUDE.md Quality Report
-
-### Summary
-- Files found: X | Average score: X/100 | Files needing update: X
-
-### File-by-File Assessment
-
-#### 1. ./CLAUDE.md (Project Root) — Score: XX/100 (Grade: X)
-
-| Criterion | Score |
-|-----------|-------|
-| Commands/workflows | X/12 |
-| Architecture clarity | X/12 |
-| Non-obvious patterns | X/10 |
-| Conciseness | X/8 |
-| Currency | X/8 |
-| Content Quality (5 sub-criteria) | X/50 |
-
-**Issues:** [list specific problems]
-**Recommended additions:** [list what should be added]
-```
-
-### Phase 4: Issue Detection (Review and Improve)
-
-**Check rules and patterns for:** (not factual context sections)
-
-| Issue Type | Detection | Example Problem | Applies To |
-|------------|-----------|-----------------|------------|
-| **Missing reasoning** | No "why", "because", explanation | "Never use any" (why?) | Rules, Patterns |
-| **Vague instruction** | Not actionable, no concrete guidance | "Write clean code" | Rules, Patterns |
-| **Negative-only framing** | "Don't", "Never", "Avoid" without positive alternative | "Don't hardcode URLs" | Rules only |
-| **No examples** | Abstract rule without concrete illustration | Complex patterns need examples | Complex rules |
-| **Conflicts** | Two rules that contradict | "Use Jest" + "Use Vitest" | All |
-| **Redundant** | Duplicates another rule | Same instruction in two places | All |
-| **Obvious** | Model does this without instruction | "Use correct syntax" | Rules |
-| **Stale commands** | Build commands that no longer work | Outdated paths or scripts | Commands |
-| **Missing dependencies** | Required tools not mentioned | Setup requirements omitted | Environment |
-| **Wrong import** | `@path` that does not resolve from the importing file, or imports a file that loads anyway | `@rules/x.md` in the root, `@../CLAUDE.md` | Imports |
-
-Also check each file against [references/anti-patterns.md](references/anti-patterns.md).
-
-**Do NOT flag as issues:**
-- Context sections without "why" (factual descriptions don't need reasoning)
-- Key Files without explanations (file path + purpose is sufficient)
-- Architecture sections without justification (structure is factual)
-
-### Phase 5: Targeted Updates (Improve Mode)
-
-After outputting the quality report, ask user for confirmation before updating.
-
-**Update Guidelines:**
-
-| Do | Skip |
-|----|------|
-| Propose discovered commands, gotchas, package relationships, working test approaches, config quirks | Restate what's obvious from code, generic best practices, one-off fixes, verbose explanations |
-
-For each change, show: target file, the diff or quoted block, and a brief "why". See [references/update-guidelines.md](references/update-guidelines.md) for the full add-vs-skip heuristics, and rewrite rules in the hybrid format from [references/rule-quality-standards.md](references/rule-quality-standards.md).
-
-**Diff Format:**
+1. Rewrite with [references/rule-quality-standards.md](references/rule-quality-standards.md).
+2. Ask all open questions (missing reasons, vague rules, which conflict wins) in one message. Leave a rule as it is when the user does not answer.
+3. Go to Step 8 with the drafts.
 
 <example>
-````markdown
-### Update: ./CLAUDE.md
-
-**Why:** Build command was missing, causing confusion about how to run the project.
-
-```diff
-+ ## Quick Start
-+
-+ ```bash
-+ npm install
-+ npm run dev  # Start development server on port 3000
-+ ```
-```
-````
+| | Text |
+|---|---|
+| Old | Never use console.log |
+| New | Never use console.log. Use `logger` from `src/lib/log.ts`. |
+| Why | The repo has one logger. The ban stays as it was. |
 </example>
 
-### Phase 6: Refactoring (Refactor Mode)
+### Step 5: Refactor
 
-For bloated files, restructure using progressive disclosure.
+1. Stop and say the file is well organised when it has none of these: over 200 lines, conflicts, duplicates, dense prose that hides rules, or rules for one part of the codebase that load everywhere.
+2. Ask: "Is it deliberate that these rules load in every session?" If yes, keep all of them always loaded, fix only conflicts, duplicates, and order, and do not raise size again.
+3. Otherwise propose a place for each block:
 
-**Triage Assessment:**
+| The rule | Place |
+|----------|-------|
+| Applies to any task: behaviour, safety, approvals, tools, communication, workflow | Root file, or a rules file without `paths:`. Splitting tidies, but saves no context |
+| Means nothing outside files that match a glob | Rules file with `paths:` |
+| Means nothing outside one directory | CLAUDE.md in that directory |
+| Personal, for every project | `~/.claude/rules/` |
 
-| Signal | Score |
-|--------|-------|
-| Already uses `.claude/rules/` structure | +2 |
-| Has clear hierarchy (headers, tables) | +1 |
-| Contains reasoning ("why" explanations) | +1 |
-| Rules are actionable and specific | +1 |
-| Under 200 lines with dense content | +1 |
-| Over 300 lines | -1 |
-| Wall-of-text without structure | -2 |
-| Contains contradictions | -2 |
-| Mix of vague and specific rules | -1 |
-
-| Score | Action |
-|-------|--------|
-| 4+ | **Skip** — already well-organized |
-| 2-3 | **Light** — extract verbose sections |
-| 0-1 | **Standard** — full refactoring |
-| Negative | **Deep** — significant restructuring |
+4. Move the text word for word. Reword only through Improve.
+5. Draft the plan and every new or changed file, and mark each rule that stops loading every session. Go to Step 8.
 
 <example>
-**Refactor triage output:**
-
-```markdown
-## Triage: ./CLAUDE.md (380 lines)
-
-| Signal | Score |
-|--------|-------|
-| Uses `.claude/rules/` | 0 |
-| Clear hierarchy | +1 |
-| Has reasoning | 0 |
-| Actionable rules | +1 |
-| Length | -1 (>300) |
-| Mix of vague and specific | -1 |
-
-**Total: 0 → Decision: Standard refactoring**
-
-Plan: Extract coding rules to `.claude/rules/coding.md`, add reasoning to bare directives, move testing patterns to `.claude/rules/testing.md` with `paths: ["**/*.test.ts"]`.
-```
+| Rule | From | To | Loading |
+|------|------|----|---------|
+| Validate bodies with the zod schemas | CLAUDE.md | `.claude/rules/api.md`, `paths: ["src/api/**/*.ts"]` | Every session → only when an API file is touched, and after a compact not until the next one |
+| Never log access tokens | CLAUDE.md | Stays | Every session |
 </example>
 
-**Keep in root (high-value, frequently referenced):**
+### Step 6: Update
 
-| Category | Example | Why Keep |
-|----------|---------|----------|
-| Project description | "React dashboard for analytics" | Sets context for all tasks |
-| Commands | `pnpm build`, `pnpm test` | Used every session |
-| Hard rules with reasoning | "Never commit secrets — in git history forever" | Safety reinforcement |
-| Core principles (3-5) | "Type safety first", "Test behavior not implementation" | Philosophy that guides decisions |
-| Priority hierarchy | "Safety > Core Principles > Style" | Conflict resolution |
-| Pointers to reference docs | "API details: `.claude/reference/api.md`" | Reference docs never load on their own |
+1. Compare the file with the repo: package manager (from the lockfile), scripts and Makefile targets, paths, environment variable names (from `.env.example`, never `.env`), test and lint tools.
+2. Propose corrections for what is wrong, and additions only for facts that pass the test in `references/quality-criteria.md`. Do not add directory maps or file lists.
+3. When a user's rule contradicts the repo, report it and ask. Do not rewrite it.
+4. With no CLAUDE.md:
+   - If an AGENTS.md exists, say that Claude Code 2.1.277 and later reads it without a CLAUDE.md, so none is needed. If the user still wants one, or has asked for it to be written, make `@AGENTS.md` its first line and add only what AGENTS.md lacks.
+   - Draft `CLAUDE.md` for the project folder from [references/templates.md](references/templates.md).
+5. Sort the changes into additions, corrections, removals, and rules left alone. Go to Step 8.
 
-**Extract to `.claude/rules/` (detailed, topic-specific):**
-- Detailed language conventions with examples
-- Extensive testing patterns
-- Framework-specific guidance
-- Comprehensive workflow documentation
-- Reference tables and checklists
+### Step 7: Generate
 
-A rule without `paths:` frontmatter loads every session, so splitting alone saves no context. Give a rule that matters for only part of the codebase a `paths:` glob (for example `"src/api/**/*.ts"`) so it loads only when Claude works on matching files.
+1. List directories from Glob results, skipping build output, dependencies, and directories that already have a CLAUDE.md. Stop at 100 and say so.
+2. Propose a file only for a directory with at least one fact that passes the test in `references/quality-criteria.md`: a trap, a constraint with its reason, or a required setting. Most directories need none. Say which were skipped and why.
+3. If the directory has an AGENTS.md, skip the directory when no project CLAUDE.md exists at the root or above, because Claude already reads that AGENTS.md. Otherwise make `@AGENTS.md` the first line.
+4. Draft each file from the subdirectory template in [references/templates.md](references/templates.md). Repeat nothing from the root file.
+5. Go to Step 8 with the drafts.
 
-**Output structure:**
-```
-project-root/
-├── CLAUDE.md                     # High-value content, no imports of rules
-└── .claude/
-    ├── rules/                    # Loaded by Claude Code; paths: rules on demand
-    │   ├── coding.md
-    │   ├── testing.md
-    │   ├── workflow.md
-    │   └── safety.md
-    └── reference/                # NOT auto-loaded; CLAUDE.md points to it
-        └── patterns.md
-```
+### Step 8: Preview, then write (Improve, Refactor, Update, Generate)
 
-### Phase 7: Apply Updates
-
-After the user approves a preview of every new or changed file, listing each rule to be removed, apply changes with the Edit tool (Write for new files). Preserve existing content structure. Then re-read each changed file to confirm the edits landed, and list the files with their paths (see Where It Works).
-
-### Mode: Update (Sync CLAUDE.md with Codebase)
-
-**Triggers:** "Update CLAUDE.md", "Sync my CLAUDE.md rules", "Init CLAUDE.md", "Refresh project context"
-
-Scans the codebase and updates CLAUDE.md to reflect the current project state. Creates a CLAUDE.md from scratch if none exists. Unlike Improve (which fixes quality issues), Update detects drift between the documented state and the actual codebase.
-
-| Phase | Action | Detail |
-|-------|--------|--------|
-| U1 | Codebase Scan | Detect package manager, scripts/commands, directory structure, frameworks, config files, environment vars. |
-| U2 | Existing CLAUDE.md Read | Read current CLAUDE.md (if any). If none exists, treat all discovered info as new, and when an `AGENTS.md` exists, start the new file with `@AGENTS.md`: Claude Code stops reading AGENTS.md once a CLAUDE.md exists. |
-| U3 | Drift Detection | Compare documented state against discovered state. Flag stale commands, missing sections, outdated structure, removed files. |
-| U4 | Change Preview | Show additions, updates, and removals as a diff. Never auto-apply. |
-| U5 | User Approval | Present changes for approval. Support approve all, select specific, or cancel. |
-| U6 | Apply Updates | Write approved changes, then re-read each file. Preserve existing reasoning, rules, and user-authored content. A new file goes to `CLAUDE.md` at the project folder root; say where it went. |
-
-**Key principle:** Update adds and corrects factual content (commands, structure, files). It never removes or rewrites user-authored rules, reasoning, or principles unless they reference things that no longer exist.
-
-See [references/update-workflow.md](references/update-workflow.md) for the full scanning algorithm, detection heuristics, and framework-specific patterns.
+1. **Send the preview as a message to the user.** Do this before any tool call that creates or changes a file, also when the user has already approved. A summary after writing is not a preview. The message holds:
+   - the full text of each new file, in a code block under its path;
+   - old and new text side by side for each changed line or rule;
+   - every rule removed or moved;
+   - the backup folder, when an existing file will change.
 
 <example>
-**Update mode preview output:**
+Nothing is written yet. One new file:
 
+`src/payments/CLAUDE.md`
 ```markdown
-## CLAUDE.md Update Preview
+# Payments
 
-**Codebase scan results:** Node.js project, pnpm, Next.js 15, TypeScript
-
-### Additions (new sections)
-+ ## Commands
-+ | `pnpm dev` | Start dev server |
-+ | `pnpm build` | Production build |
-+ | `pnpm test` | Run vitest |
-+ | `pnpm lint` | ESLint check |
-
-+ ## Architecture
-+ src/app/        # Next.js app router pages
-+ src/lib/        # Shared utilities
-+ src/components/ # React components
-
-### Updates (changed content)
-~ ## Key Files
-~ - `src/lib/db.ts` → renamed to `src/lib/database.ts`
-~ - Removed reference to deleted `src/utils/legacy.ts`
-
-### No changes
-= ## Hard Rules (unchanged, user-authored)
-= ## Core Principles (unchanged, user-authored)
-
-Apply these changes? [All / Select / Cancel]
+- Amounts are integers in cents. Floats lose money on refunds.
 ```
+
+Skipped: `src/utils/` (nothing Claude can't see in the code).
 </example>
 
-### Mode: Generate (Create Subdirectory Context)
+2. **Get the yes.** End the message by asking for it, and wait. Go on without waiting only when the request already approved writing, and only for new files, corrected facts, and rules for which the user gave the new wording, its full meaning, or the order to move or remove them. A rule that would stop loading every session always needs its own yes.
+3. **Back up.** Copy each existing file that will change to `claudia-md-backups/<YYYY-MM-DD-HHMM>/<relative path>.bak`, inside `.claude/` of the project (or inside `~/.claude/` for user-wide files). Use the shell's copy command, or Read and Write without a shell. Never overwrite an existing backup: if the folder is already there, add `-2` to its name, or the next free number. Keep the `.bak` ending and stay out of `rules/`, because every `.md` there loads as a live rule. Read the copy back, and go on only if it matches. If it cannot be written there, ask the user for another folder.
+4. **Write** exactly the text shown in the preview. If it has to change, preview it again.
+5. **Check.** Re-read each changed file. Confirm that every rule from the backup is present, or on the approved list of removals and moves. If one is missing, restore it from the backup. List each file written with its path, the backup folder, and how to undo. Suggest leaving the backup folder out of git.
 
-**Triggers:** "Generate subdirectory context", "Create CLAUDE.md for packages", "Add directory context files"
+### Step 9: Offer a test
 
-**Workflow:** Scan directories, score by "needs context" heuristics, generate minimal CLAUDE.md files for high-value directories, get user approval before creating any files.
-
-| Phase | Action | Detail |
-|-------|--------|--------|
-| G1 | Directory Discovery | Scan structure, skip `node_modules`, `dist`, `.git`, etc. Reuse Audit's file list, if any, to spot directories that already have a CLAUDE.md. |
-| G2 | Directory Scoring | Score each directory (file count, entry points, naming clarity, monorepo signals). Threshold: >=6 full, 4-5 minimal, <4 skip. |
-| G3 | Content Extraction | Extract purpose, key files, patterns, dependencies, gotchas from each candidate. |
-| G4 | Preview Generation | Show proposed files with scores and content. |
-| G5 | User Approval | Present options: approve all, select specific, modify, or cancel. Never auto-create. |
-| G6 | File Creation | Write approved files, then re-read each one. Verify: no `@` import of a parent CLAUDE.md (it loads already), under 500 tokens, no root duplication. List each created path. |
-
-See [references/generation-workflow.md](references/generation-workflow.md) for the full scoring algorithm, extraction heuristics, and framework-specific guidance.
-
-<example>
-**Generate mode preview output:**
-
-```markdown
-## Proposed Subdirectory CLAUDE.md Files
-
-### 1. src/api/CLAUDE.md (Score: 7)
-**Reason:** 23 files (+3), index.ts entry point (+2), config file (+1), README (+1)
-
-**Content:**
-# API Layer
-
-## Context
-Express routes with Zod validation. All routes require auth middleware.
-
-## Key Files
-- `index.ts` - Route registration
-- `middleware/auth.ts` - JWT validation
-
-## Patterns
-- One route file per resource — keeps routing predictable
-- Validation schemas co-located with routes — easier to maintain
-
-## Gotchas
-- Rate limiting applies per-user, not per-IP
-```
-</example>
+After a change, offer to check that it helps: give the same small task to one fresh session with the old file and one with the new, in copies of the project, and compare which rules each followed. Run it only if the user says yes.
 
 </instructions>
-
----
 
 ## References
 
 | File | Read when |
 |------|-----------|
-| `references/quality-criteria.md` | Phase 2: scoring a file on the 100-point rubric and the rule quality dimensions |
-| `references/anti-patterns.md` | Phase 4: checking a file against common mistakes |
-| `references/update-guidelines.md` | Phase 5: deciding what to add and what to skip |
-| `references/rule-quality-standards.md` | Phase 5 and Refactor: rewriting a rule (hybrid format, positive reframing, what to preserve) |
-| `references/templates.md` | Writing a root, subdirectory, monorepo, or rule file, or the triage and completion reports |
-| `references/examples.md` | Refactor: before/after transformations |
-| `references/execution-checklists.md` | Any mode: tracking progress phase by phase |
-| `references/update-workflow.md` | Update mode: scanning, drift detection, and framework signals |
-| `references/generation-workflow.md` | Generate mode: directory scoring and content extraction |
-| `references/subdirectory-examples.md` | Generate mode or a hand-crafted subdirectory file: real examples |
+| `references/quality-criteria.md` | Scoring a file, or deciding whether a fact belongs in one |
+| `references/rule-quality-standards.md` | Rewording a rule |
+| `references/templates.md` | Writing a new root, rules, or subdirectory file |

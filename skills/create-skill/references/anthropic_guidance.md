@@ -58,7 +58,7 @@ Consequences for authors:
 
 - The context window is shared with the conversation, other skills, and the task, so every paragraph competes for space.
 - Assume Claude is capable. Delete explanations of general concepts. Keep what Claude would get wrong without the skill: project facts, gotchas, exact commands, defaults.
-- Anthropic's limit is a SKILL.md body under 500 lines, and the spec recommends about 5,000 tokens. Repertoire's M1 counts the whole file, frontmatter included, so stay under 500 total lines; the house target is under 400 lines and 20,000 characters (S3).
+- Anthropic's limit is a SKILL.md body under 500 lines, and the spec recommends about 5,000 tokens. Repertoire's M1 counts the whole file, frontmatter included, so stay under 500 total lines and 20,000 characters (m16); the house target is under 400 lines (S3).
 - Skills written for earlier models are often too prescriptive for newer ones. When a model follows the intent without a rigid rule, remove the rule.
 
 ## Degrees of freedom
@@ -87,7 +87,7 @@ Mixing levels in one skill is normal. A release skill can leave the notes' wordi
   - The imperative "Use this skill when...", which Anthropic's own skills open with, is acceptable (it passes M8).
   - Repertoire prefers a third-person verb opening ("Extracts...") as house style (S6).
 - **Terms.** Include the words users actually type: file types, tool names, task verbs.
-- **Pushiness.** Claude tends to under-trigger skills, so make the trigger clause a little pushy: "Use whenever the user mentions X or Y, even without naming Z." Avoid shouting, though. Newer models over-trigger on aggressive wording such as "CRITICAL: you MUST use this skill", so write a plain "Use when..." instead.
+- **Pushiness.** Claude tends to under-trigger skills, so make the trigger clause a little pushy: "Use whenever the user mentions X or Y, even without naming Z." Keep it to the skill's own job, because a description that also catches unrelated requests fails M8. Avoid shouting, though. Newer models over-trigger on aggressive wording such as "CRITICAL: you MUST use this skill", so write a plain "Use when..." instead.
 - **Limits.** At most 1,024 characters, with no XML tags (no `<` or `>`).
 
 Good: "Extracts text and tables from PDF files, fills forms, and merges documents. Use when working with PDF files or when the user mentions PDFs, forms, or document extraction."
@@ -98,10 +98,11 @@ Bad: "Helps with documents." It has no trigger, and the capability is vague.
 
 - **Form.** Use the imperative ("Run", "Check") and give the reason behind each rule. A rule with a reason generalises to new cases; a bare "must" gets over-applied.
 - **Defaults.** Give a default plus an escape hatch rather than a menu: "Use pdfplumber for text extraction. For scanned PDFs, use OCR instead."
+- **Rules that must always hold.** Claude can skip prose, so Anthropic's advice is to move such a rule into a hook. A script that refuses to continue works too, and travels with the skill. Keep prose for judgement.
 - **Checklists.** For complex workflows, provide a checklist that Claude copies into its reply and ticks off. It keeps long workflows on track.
 - **Feedback loops.**
   - Validate, fix, repeat.
-  - For batch or destructive work, plan, validate, then execute: write the plan to a file, check it with a script, then apply it.
+  - For batch or destructive work, plan, validate, then execute: write the plan to a file, check it with a script, then apply it. `runbook_skills.md` covers skills that change a live system.
 - **Templates and examples.**
   - Use templates for strict output formats.
   - Use input/output example pairs where output quality depends on style.
@@ -118,7 +119,7 @@ Anthropic's recommended order:
 4. Write the minimal instructions that close the gaps.
 5. Run the scenarios again, compare with the baseline, and refine.
 
-The Claude platform has no built-in eval runner. `evals_guide.md` describes the subagent-based approximation this kit uses and the upgrade paths.
+For plugins, Claude Code has a built-in runner, `claude plugin eval`. `evals_guide.md` uses it to measure triggering, and uses subagents for the output cases, which often need a shell.
 
 ## Claude A and Claude B
 
@@ -129,14 +130,14 @@ The Claude platform has no built-in eval runner. `evals_guide.md` describes the 
   - The same file read repeatedly means that content belongs in SKILL.md.
   - A section that is ignored should be cut, or moved up.
 - **Diagnose.** Ask Claude A to explain the gap ("Claude B skipped the validation step; what in the skill made that easy?"). The authoring model is good at seeing how another instance reads instructions.
-- **Models.** Test with every model that will use the skill: Haiku may need more guidance, and Opus may be slowed by detail it does not need.
+- **Models.** For a skill that will be published, test with every model that will use it (the full check in `evals_guide.md`): Haiku may need more guidance, and Opus may be slowed by detail it does not need.
 
 ## Scripts
 
 - **Solve, don't defer.** Handle error cases in the script, for example a missing file or a bad encoding, instead of failing and leaving Claude to improvise.
 - **No voodoo constants.** Comment each constant with the reason for its value (`TIMEOUT = 30  # requests in this API rarely exceed 30 seconds`).
 - **Run or read.** Say whether Claude should run the script (the usual case, since only its output enters context) or read it as reference.
-- **Dependencies.** List the required packages and show the install command; do not assume they are installed. Pin versions only with a "verify against official docs" note.
+- **Dependencies.** List the required packages and show the install command; do not assume they are installed.
 - **Interface.**
   - Keep scripts non-interactive: inputs come from arguments, flags, or environment variables.
   - Provide `--help`.
@@ -147,10 +148,10 @@ The Claude platform has no built-in eval runner. `evals_guide.md` describes the 
 ## Claude Code and Cowork specifics
 
 - **Locations,** by precedence: enterprise, then personal (`~/.claude/skills/<name>/SKILL.md`), then project (`.claude/skills/<name>/SKILL.md`).
-  - Plugin skills are namespaced `/plugin:skill`. A plugin is the one route that reaches both Claude Code and Cowork (`distribution.md`).
+  - Plugin skills are namespaced `/plugin:skill`. A plugin reaches Claude Code and Cowork with every field; a skill uploaded to claude.ai also reaches Cowork, with six fields (`distribution.md`).
   - Nested `.claude/skills/` directories load on first touch, and `--add-dir` directories load too.
   - Edits reload live, except in a top-level skills directory created during the session: Claude Code does not watch it, so run `/reload-skills` after each change there. A plugin, including a linked checkout (`distribution.md`), applies changes with `/reload-plugins` instead.
-  - Do not name a skill directory `synced`, or `anthropic-skills*` outside plugins.
+  - Do not name a skill directory `synced` or `anthropic-skills`, or start its name with `anthropic-skills:`, outside plugins.
 - **Tools.**
   - The agent-dispatch tool is Agent; `Task(...)` still works as an alias in settings and agent definitions.
   - TaskCreate, TaskList, TaskUpdate, and TaskGet manage the todo list and do not dispatch agents.
@@ -159,9 +160,9 @@ The Claude platform has no built-in eval runner. `evals_guide.md` describes the 
   - Subagents can dispatch subagents up to 3 levels deep by default (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`). Ordinary subagents lose AskUserQuestion and Workflow.
   - Subagents do not inherit the parent's invoked skills, but they can invoke project, user, and plugin skills through the Skill tool. A subagent definition's `skills:` field preloads full skill content.
 - **Fork.** `context: fork` semantics are in `frontmatter_reference.md`, and the fork decision test is in `authoring_rules.md`.
-- **Cowork.** It runs the Claude Code engine with the installed plugins' skills, in a desktop VM or a cloud container.
+- **Cowork.** It runs the Claude Code engine with the skills of installed plugins and of the claude.ai account, in a desktop VM or a cloud container.
   - Subagents (the Agent tool), hooks, scripts, and network access within the egress rules work. `${CLAUDE_SKILL_DIR}` is substituted when the skill loads inside the session; a skill loaded before the chat moves to a cloud session can get a folder that does not exist, so a skill with bundled files carries the skill-folder block (`bundled_resources.md`).
-  - It never reads `~/.claude/skills`, has no display or browser, and desktop Cowork replaces dynamic context injection with a placeholder.
+  - It never reads `~/.claude/skills`, gives scripts no display, and desktop Cowork replaces dynamic context injection with a placeholder.
   - Local stdio MCP servers run only on a computer: in desktop Cowork, or started by the desktop app for a cloud session linked to that computer. A cloud session with no linked computer has none, so a skill that uses one states a fallback.
   - These limits are M11 "Breaks in Cowork"; create-skill's step 6 checks them.
 - **Diagnostics.** `/skill-doctor` reports each skill's context cost and usage; it is not a linter.
