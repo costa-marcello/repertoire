@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.15.0] - 2026-12-18
 
 ### Added
 - review-skill also says whether a skill is worth having (keep, improve, merge or remove), from a read-only look at what else is installed
@@ -348,6 +348,7 @@ All notable changes to this project will be documented in this file.
 - Fixed script invocations and variable names after skill rename
 - Fixed review-skill over-specification and deduplicated steps
 
+[0.15.0]: https://github.com/costa-marcello/repertoire/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/costa-marcello/repertoire/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/costa-marcello/repertoire/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/costa-marcello/repertoire/compare/v0.12.0...v0.12.1
