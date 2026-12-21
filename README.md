@@ -4,7 +4,7 @@
   <p><strong>Skills for Claude Code and Cowork</strong></p>
 
   [![License: MIT](https://img.shields.io/badge/License-MIT-0F3B2E.svg)](LICENSE)
-  [![Skills](https://img.shields.io/badge/Skills-6-E8452C)](skills/)
+  [![Skills](https://img.shields.io/badge/Skills-graded-E8452C)](skills/)
   [![Plugin](https://img.shields.io/badge/Plugin-Claude_Code_%7C_Cowork-0F3B2E)](.claude-plugin/plugin.json)
 </div>
 
@@ -16,7 +16,7 @@ Claude is powerful out of the box. But ask it to research a topic across communi
 
 You end up writing long prompts, correcting mistakes, and re-doing work. Every session starts from zero.
 
-**Repertoire fixes this.** It gives Claude 6 specialist skills, each containing the exact workflows, decision trees, reference materials, and quality checks needed to do one job well. It ships as one plugin for **Claude Code** and **Cowork**: both get every skill with its full frontmatter, and where Cowork lacks something, such as files in your home folder or a local tool, the skill says so and gives you the step to finish.
+**Repertoire fixes this.** It gives Claude specialist skills, each containing the exact workflows, decision trees, reference materials, and quality checks needed to do one job well. It ships as one plugin for **Claude Code** and **Cowork**: both get every skill with its full frontmatter, and where Cowork lacks something, such as files in your home folder or a local tool, the skill says so and gives you the step to finish.
 
 ## Why these skills are different
 
@@ -73,7 +73,7 @@ Repertoire used to ship docx, pdf, pptx, and xlsx skills. They are gone, because
 
 ---
 
-## All 6 skills
+## All the skills
 
 ### Research
 
